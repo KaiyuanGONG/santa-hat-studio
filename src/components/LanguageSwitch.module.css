@@ -1,0 +1,14 @@
+.language.language {
+  position: absolute;
+  z-index: 1;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: max(10px, env(safe-area-inset-left, 0px));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 13px;
+  touch-action: manipulation;
+}

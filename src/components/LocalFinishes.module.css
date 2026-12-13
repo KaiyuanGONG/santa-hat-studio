@@ -1,0 +1,9 @@
+.album { display: flex; flex-direction: column; align-items: center; gap: 7px; margin: 8px auto; }
+.album p { margin: 0; font-size: 13px; line-height: 1.5; text-align: center; }
+.photo { width: min(100%, 46dvh, 360px); height: auto; border-radius: 7%; -webkit-touch-callout: default; }
+.strip { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.strip button { cursor: pointer; border: 0; border-radius: 12px; padding: 3px; background: transparent; }
+.strip button[aria-pressed=true] { outline: 2px solid #992d33; }
+.strip img { border-radius: 9px; display: block; }
+.link { font: 600 14px/1.4 var(--body); text-decoration: underline; text-underline-offset: 3px; padding: 0 10px;
+  min-height: 36px; border: none; background: none; cursor: pointer; color: inherit; }

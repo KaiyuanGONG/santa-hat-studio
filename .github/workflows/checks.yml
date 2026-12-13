@@ -1,0 +1,34 @@
+name: Local service checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      REPO: memory
+      AI_PROVIDER: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-fund --no-audit
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:sql
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -- --workers=2
+      - run: npm run e2e -- --project=phone e2e/first-load.spec.ts:18 --workers=2 --repeat-each=10
+      - run: npm run build

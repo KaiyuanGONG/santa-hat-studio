@@ -1,0 +1,16 @@
+.pageAction.pageAction {
+  position: absolute;
+  z-index: 1;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  right: calc(54px + max(10px, env(safe-area-inset-right, 0px)));
+  min-height: 44px;
+  max-width: calc(100vw - 90px);
+  font-size: 13px;
+  padding: 8px 12px;
+}
+
+.knitRow { display: flex; justify-content: center; gap: 12px; }
+.knitRow :global(.linkbtn.quiet) {
+  color: #fff6db; min-height: 36px; font-size: 15px; font-weight: 650;
+  text-shadow: 0 1px 3px #311b13aa; text-decoration: underline; text-underline-offset: 4px;
+}

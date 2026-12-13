@@ -1,0 +1,38 @@
+.finish {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  max-width: 440px; margin: auto; font-size: 14px; text-align: center;
+}
+.label { text-align: center; line-height: 1.35; }
+.line { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px; }
+.line strong { font-size: 15px; overflow-wrap: anywhere; }
+.odds { opacity: .8; font-size: 12px; }
+.tier {
+  padding: 5px 10px; font-size: 13px; font-weight: 900; line-height: 1.2;
+  color: #492813; border-radius: 6px; background: #e8dcc5; transform: rotate(-4deg);
+  box-shadow: 0 2px 2px #4e291824; outline: 1px dashed #63230777; outline-offset: -3px;
+  animation: pop .36s ease-out;
+}
+.tier[data-tier=R] { background: #cfe5fc; color: #183863; }
+.tier[data-tier=SR] { background: linear-gradient(120deg, #c6a9f5, #f8f2ff 44%, #cea1fa); color: #3e126b; }
+.tier[data-tier=SSR] { background: linear-gradient(120deg, #ffbb32, #fff5b4 44%, #ffb422); }
+.tier[data-tier=UR] { background: linear-gradient(120deg, #ffc4c4, #fffbce 44%, #84f4ee); }
+@keyframes pop { from { transform: translateY(-5px) rotate(9deg) scale(1.23); } }
+@media (prefers-reduced-motion: reduce) { .tier { animation: none; } }
+.perk { font-size: 14px; margin-top: 7px; text-wrap: pretty; }
+.perk b { color: #923927; margin-right: 4px; }
+.picture {
+  width: min(100%, 42dvh, 360px); height: auto; border-radius: 7%; display: block;
+  box-shadow: 0 4px 14px #39221b31; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto;
+}
+.picture[data-postcard=true] { width: min(100%, 45dvh, 400px); border-radius: 1.5%; }
+.finish small { display: block; font-size: 12px; line-height: 1.55; opacity: .84; text-wrap: balance; }
+.row, .comparison { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; align-items: center; justify-content: center; }
+.finish .row button { min-width: 0; min-height: 46px; flex: 1; padding-inline: 8px; text-wrap: balance; font-size: clamp(14px, 4vw, 18px); }
+.link {
+  border: 0; background: none; font: 600 14px/1.3 var(--body); text-decoration: underline; text-underline-offset: 4px;
+  color: inherit; min-height: 35px; cursor: pointer; touch-action: manipulation;
+}
+.comparison { justify-content: space-evenly; }
+.invitation { padding-top: 6px; border-top: 1px dashed #41200947; width: 100%; }
+.invitation .link { font-size: 16px; }
+@media (max-height: 680px) { .finish { gap: 6px; } .picture { width: min(100%, 37dvh); } }

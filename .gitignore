@@ -1,0 +1,23 @@
+node_modules/
+.next/
+.env*
+!.env.example
+*.log
+log.jsonl
+coverage/
+*.bundle
+*.zip
+*.tar.gz
+test-results/
+playwright-report/
+.vercel/
+.superpowers/
+.worktrees/
+
+# next / ts
+/out/
+/build
+.DS_Store
+*.pem
+*.tsbuildinfo
+next-env.d.ts

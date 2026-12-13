@@ -1,0 +1,15 @@
+.links {
+  display: flex; justify-content: center; align-items: center; gap: 6px clamp(10px, 5vw, 26px);
+  flex-wrap: wrap; width: 100%; margin-top: 5px; padding-top: 6px; border-top: 1px dashed #59382140;
+}
+.links a {
+  font: 700 12px/1.35 var(--body); display: inline-flex; align-items: center; justify-content: center;
+  min-height: 36px; gap: 3px; text-decoration: none; color: #29544c;
+}
+.links a span { font-weight: 500; }
+.links a span[aria-hidden] { font-size: 15px; color: #a34532; }
+.links a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 359px) {
+  .links { gap: 10px; }
+  .links a { font-size: 11px; }
+}
