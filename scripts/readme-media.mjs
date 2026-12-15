@@ -138,10 +138,11 @@ async function screenshots(browser, locale) {
   await page.getByLabel(en ? 'Try with my photo' : '传我的头像试戴').setInputFiles('public/examples/tabby.webp');
   const tap = (zh, english) => page.getByRole('button', { name: en ? english : zh, exact: true }).tap();
   await tap('就用这张', 'Use photo');
-  await page.getByRole('button', { name: en ? 'Adjust & save' : '微调并保存' }).waitFor();
+  const entry = page.locator('.home-row').getByRole('button', { name: en ? 'Open fitting room' : '进入试戴间', exact: true });
+  await entry.waitFor();
   await page.locator('[data-slot="2"]').tap();
   await wait(900);
-  await page.getByRole('button', { name: en ? 'Open fitting room' : '进入试戴间', exact: true }).tap();
+  await entry.tap();
   await page.locator('[role="dialog"] canvas[role="group"]').waitFor();
   await wait(800);
   await still(page, 'fitting' + suffix);

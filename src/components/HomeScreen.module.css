@@ -92,7 +92,40 @@
   overflow: visible;
 }
 .home :global(.home-row) { align-items: center; }
-.home :global(.home-row) .save { flex: 1; padding-inline: 8px; }
+.fitEntry {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.fitEntry :global(.btn) { padding-inline: 8px; }
+.fitEntry small { font: 500 13px/1.3 var(--body); color: #485e54; }
+.blendTag {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  top: -9px;
+  transform: rotate(5deg);
+  padding: 5px 9px;
+  background: #ffda7c;
+  color: #592c13;
+  font: 700 12px/1.15 var(--body);
+  border-radius: 7px;
+  outline: 1px dashed #99551e;
+  outline-offset: -3px;
+  box-shadow: 0 2px 3px #4c1d1540;
+}
+.blendTag::before { content: '✦ '; }
+@media (max-height: 820px) {
+  .fitEntry { padding-top: 6px; gap: 8px; }
+  .fitEntry :global(.btn) { padding-block: 10px; }
+  .fitEntry small { font-size: 12px; }
+}
+@media (max-width: 359px) {
+  .fitEntry .blendTag { padding: 4px 7px; font-size: 11px; }
+  .fitEntry small:lang(en) { font-size: 11px; }
+}
 .home :global(.home-go) :global(.btn) { width: 100%; }
 .home:lang(en) :global(.btn) { font-size: clamp(16px, 4.7vw, 20px); }
 .link { align-self: center; text-decoration: underline; text-underline-offset: 4px; padding: 0 10px; }
@@ -138,7 +171,7 @@
 .switches .knit span { color: #a33421; font-size: 14px; }
 .knit small { font: 500 11px/1.3 var(--body); }
 .home:not([data-invite]) { gap: clamp(5px, 1dvh, 10px); }
-@media (max-height: 775px) {
+@media (max-height: 820px) {
   .home:not([data-invite]) { gap: 5px; }
   .switches .knit { min-height: 45px; padding-block: 4px; }
   .knit strong { font-size: 14px; }
@@ -182,7 +215,7 @@
   .tools { gap: 6px; }
   .tools :global(.tagbtn) { font-size: 12px; padding-inline: 8px; }
 }
-@media (max-height: 775px) {
+@media (max-height: 820px) {
   .home[data-photo]:not([data-invite]) :global(.home-privacy) { display: none; }
   .home[data-photo]:not([data-invite]) :global(.home-row) :global(.avatar-tile) { width: 58px; height: 58px; }
   .home[data-photo]:not([data-invite]) .suggested { min-height: 28px; padding: 3px 11px; }
@@ -219,7 +252,7 @@
 .miniHat img { height: 25px; width: 31px; object-fit: contain; }
 
 /* Leave room for the bottom seam of the portrait on short screens. */
-@media (max-height: 775px) {
+@media (max-height: 820px) {
   .home[data-photo]:not([data-invite]) :global(.home-fields) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -227,14 +260,15 @@
   }
   .steps, .switches, .home[data-photo]:not([data-invite]) :global(.home-row) { grid-column: 1 / -1; }
   .home[data-photo]:not([data-invite]) .suggested, .home[data-photo] .inviteLink {
-    grid-row: 4; justify-self: center; padding-inline: 5px;
+    order: 1; justify-self: center; padding-inline: 5px;
     min-height: 35px; font-size: 12px; text-wrap: balance;
   }
   .home[data-photo]:not([data-invite]) .suggested { grid-column: 1; }
   .inviteLink { grid-column: 2; }
 }
 @media (max-height: 640px) {
+  .steps { display: none; }
   .home[data-photo]:not([data-invite]) .miniHat { display: none; }
   .home[data-photo]:not([data-invite]) .suggested { min-height: 28px; }
-  .home[data-photo]:not([data-invite]) :global(.home-row) { margin: 3px 0 5px; }
+  .home[data-photo]:not([data-invite]) :global(.home-row) { margin: 3px 0; }
 }

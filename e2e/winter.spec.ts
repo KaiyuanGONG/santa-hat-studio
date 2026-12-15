@@ -40,7 +40,9 @@ test('nine free hats, five examples and a private export before creating a page'
   await button('就用这张').tap();
   await expect(badge).toHaveCount(0);
   await expect(page.getByLabel('你的名字')).toHaveCount(0);
-  await expect(page.getByText('保存或 AI 融合')).toBeVisible();
+  await expect(page.getByText('保存头像', { exact: true })).toBeVisible();
+  const entry = page.locator('.home-row');
+  const open = entry.getByRole('button', { name: '进入试戴间', exact: true });
   for (const [width, height] of [[320, 568], [375, 667], [390, 844]]) {
     await page.setViewportSize({ width, height });
     const target = page.locator('[data-hat-rail]');
@@ -49,9 +51,11 @@ test('nine free hats, five examples and a private export before creating a page'
       const paper = (await page.locator('.home-form').boundingBox())!;
       return paper.y - rail.y - rail.height;
     }).toBeGreaterThanOrEqual(13);
-    await expect(button('微调并保存')).toBeInViewport({ ratio: 1 });
+    await expect(open).toBeInViewport({ ratio: 1 });
+    await expect(entry.getByText('AI 融合', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(entry.getByText('调整一下，试试 AI 融合', { exact: true })).toBeInViewport({ ratio: 1 });
   }
-  await button('微调并保存').tap();
+  await open.tap();
   const room = page.getByRole('dialog');
   await expect(room.getByRole('button', { name: /AI 融合/ })).toBeVisible();
   await expect(button('原图满版')).toHaveAttribute('aria-pressed', 'true');
@@ -65,7 +69,7 @@ test('nine free hats, five examples and a private export before creating a page'
   await room.getByRole('button', { name: '分享给朋友' }).tap();
   await expect(page.getByLabel('你的名字')).toBeVisible();
   await button('返回试戴').tap();
-  await expect(button('微调并保存')).toBeVisible();
+  await expect(open).toBeVisible();
   expect(submitted).toEqual([]);
 });
 
@@ -141,6 +145,15 @@ test('English invite leaves the whole frame visible on short phones', async ({ p
   await page.locator('input[type=file]').setInputFiles('public/examples/girl.webp');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Use photo').tap();
+  const entry = page.locator('.home-row');
+  const open = entry.getByRole('button', { name: 'Open fitting room', exact: true });
+  await expect(open).toBeInViewport({ ratio: 1 });
+  await expect(entry.getByText('AI blend', { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(entry.getByText('Adjust the fit, then try AI blend', { exact: true })).toBeInViewport({ ratio: 1 });
+  await open.tap();
+  const room = page.getByRole('dialog');
+  await expect(room.getByRole('button', { name: /AI blend/ })).toBeEnabled();
+  await button('Close fitting room').tap();
   await button('Share with friends').tap();
   await page.getByLabel('Your name', { exact: true }).fill('Happy cat');
   await page.evaluate(() => document.fonts.ready);
@@ -158,5 +171,5 @@ test('English invite leaves the whole frame visible on short phones', async ({ p
     await expect(button('Create my hat page')).toBeInViewport({ ratio: 1 });
   }
   await button('Back').tap();
-  await expect(button('Adjust & save')).toBeVisible();
+  await expect(open).toBeVisible();
 });

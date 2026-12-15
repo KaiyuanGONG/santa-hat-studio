@@ -7,7 +7,7 @@ async function tryMyPhoto(page: Page) {
   await page.goto('/');
   await page.getByLabel('传我的头像试戴').setInputFiles('public/examples/tabby.webp');
   await page.getByRole('button', { name: '就用这张' }).tap();
-  await page.getByRole('button', { name: '微调并保存' }).tap();
+  await page.getByRole('button', { name: '进入试戴间', exact: true }).tap();
   await expect(page.getByRole('dialog').getByRole('button', { name: /AI 融合/ })).toBeEnabled();
 }
 
@@ -135,7 +135,7 @@ test('a missed detection invites one stroke, then changing hats and downloading 
   await expect(target).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('[data-hat-rail] [data-slot]').last().tap();
-  await button('微调并保存').tap();
+  await button('进入试戴间').tap();
   const width = page.getByLabel('帽檐宽度');
   await expect(width).toHaveValue(/5[34]/);
   await expect(page.getByLabel('帽檐倾斜')).toHaveValue(/-1[23]/);
@@ -145,7 +145,7 @@ test('a missed detection invites one stroke, then changing hats and downloading 
   await button('直接保存').tap();
   expect((await download).suggestedFilename()).toBe('santa-hat.png');
   await button('关闭试戴间').tap();
-  await button('微调并保存').tap();
+  await button('进入试戴间').tap();
   await expect(width).toHaveValue(adjusted);
   expect(posts).toEqual([]);
 });

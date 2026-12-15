@@ -13,6 +13,7 @@ interface Props {
   items: Hanger[];
   onChoose(item: Hanger): void;
   onPortrait?(): void;
+  portraitLabel?: string;
   canWear?: boolean;
   home?: boolean;
   bare?: boolean;
@@ -20,8 +21,9 @@ interface Props {
   brim?: { fit: PortraitFit; prompt: boolean; onPlace(f: PortraitFit): void };
 }
 
-export default function HatRail({ items, onChoose, onPortrait, canWear = true, home, bare, worn, brim }: Props) {
+export default function HatRail({ items, onChoose, onPortrait, portraitLabel, canWear = true, home, bare, worn, brim }: Props) {
   const t = useT();
+  const label = portraitLabel ?? t(bare ? 'rail.choose' : 'rail.fit');
   const target = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const [floating, setFloating] = useState<{ key: string; dx: number; dy: number; over: boolean } | null>(null);
@@ -37,8 +39,8 @@ export default function HatRail({ items, onChoose, onPortrait, canWear = true, h
       {worn && !isStarter(worn) && worn.hat.status === 'ready' &&
         <span className={styles.worn} data-tier={worn.hat.rarity}>{worn.hat.rarity}</span>}
       {onPortrait && (brim ?
-        <BrimTarget {...brim} hint={t('rail.fit')} onTap={onPortrait} /> :
-        <button className={styles.portrait} type="button" onClick={onPortrait} aria-label={t(bare ? 'rail.choose' : 'rail.fit')} />)}
+        <BrimTarget {...brim} hint={label} onTap={onPortrait} /> :
+        <button className={styles.portrait} type="button" onClick={onPortrait} aria-label={label} />)}
     </div>
     {items.map(({ key, gift }, i) => {
       const current = floating?.key === key ? floating : null;

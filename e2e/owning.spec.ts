@@ -99,7 +99,7 @@ test('the manage link restores ownership in a new browser', async ({ browser, ba
   await expect(owner.getByLabel('传我的头像试戴')).toBeEnabled();
   await owner.locator('input[type="file"]').setInputFiles('docs/ai/av_cat.png');
   await owner.getByRole('button', { name: '就用这张' }).click();
-  await expect(owner.getByRole('button', { name: '微调并保存' })).toBeEnabled();
+  await expect(owner.getByRole('button', { name: '进入试戴间', exact: true })).toBeEnabled();
   const slug = await createFromHome(owner, '小满');
 
   // The manage link is shown once, on arrival.

@@ -248,6 +248,7 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
         {locale === 'zh-CN' ? 'AI 融合效果' : 'AI blend'}
       </span>}
       {ready && !fitting && !covered && !backup && !busy && <HatRail home items={items} worn={before ? undefined : gift}
+        portraitLabel={avatar && !invite ? t('home.adjustHat') : undefined}
         brim={avatar && !invite && fit?.mode !== 'patch' ? { fit: page.fit, prompt: showGuide,
           onPlace: pose => { setFit(pose); setBefore(false); setPlacing(false); },
         } : undefined}
@@ -277,7 +278,7 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
           {avatar && !invite && <div className={styles.steps}>
             <strong>{locale === 'zh-CN' ? '挑帽子' : 'Pick a hat'}</strong>
             <span>{locale === 'zh-CN' ? '调位置' : 'Adjust'}</span>
-            <span>{allowFusion ? locale === 'zh-CN' ? '保存或 AI 融合' : 'Save or AI blend' : t('save.title')}</span>
+            <span>{t('save.title')}</span>
           </div>}
           {!invite && <div className={styles.switches}>
             <button type="button" aria-pressed={before} onClick={() => setBefore(b => !b)}>
@@ -320,9 +321,14 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
           </button>}
           <div className={avatar ? 'home-row' : styles.upload}>
             <AvatarPicker value={avatar} onPick={pick} onError={code => toast(errorText(code))} />
-            {avatar && !invite && <button className={'btn snow ' + styles.save} type="button" onClick={openRoom}>
-              {t('home.fitSave')}
-            </button>}
+            {avatar && !invite && <div className={styles.fitEntry}>
+              <button className="btn snow" type="button" onClick={openRoom} aria-haspopup="dialog"
+                aria-describedby={allowFusion ? 'fit-hint' : undefined}>
+                {t('rail.fit')}
+                {allowFusion && <span className={styles.blendTag} aria-hidden="true">{t('home.blendTag')}</span>}
+              </button>
+              {allowFusion && <small id="fit-hint">{t('home.fitHint')}</small>}
+            </div>}
             {invite && (
               <label className="field home-name">
                 {t('home.nameLabel')}
