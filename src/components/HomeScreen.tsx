@@ -12,14 +12,13 @@ import SweaterStage from '@/components/SweaterStage';
 import { useToast } from '@/components/Toast';
 import { useSideways } from '@/components/useSideways';
 import { ApiError, createPage, saveDisplay } from '@/lib/api';
-import { persisted, writeTab } from '@/lib/browserStore';
+import { persisted, subscribeStore, writeTab } from '@/lib/browserStore';
 import styles from './HomeScreen.module.css';
 import { createdKey, latestOwnedSlug, manageLink, refFromSearch } from '@/lib/ownership';
 import { labelBox } from '@/lib/stageLayout';
 import { hatTitle } from '@/lib/labels';
 import { recommendHat } from '@/lib/recommend';
 import { isStarter, personalGift, starterGift, starterImage } from '@/shared/display';
-import { defaultFit } from '@/shared/portrait';
 import { NAME_MAX } from '@/shared/limits';
 import { t as translate, type MessageKey } from '@/shared/messages';
 import { derive, paletteFromPixels } from '@/shared/palette';
@@ -36,6 +35,8 @@ const DEFAULT_PALETTE = derive('#2F9A94', '#F4AD4C');
 const OwnerKeySheet = dynamic(() => import('./OwnerKeySheet'), { ssr: false });
 const HatRail = dynamic(() => import('./HatRail'), { ssr: false });
 const PocketGuide = dynamic(() => import('./PocketGuide'), { ssr: false });
+const HomeGallery = dynamic(() => import('./HomeGallery'), { ssr: false });
+const ShareStart = dynamic(() => import('./ShareStart'), { ssr: false });
 const PersonalSheet = dynamic(() => import('./PersonalSheet'), { ssr: false });
 const FittingRoom = dynamic(() => import('./FittingRoom'), { ssr: false });
 
@@ -72,13 +73,16 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
   const [name, setName] = useState('');
   const [knitName, setKnitName] = useState('');
   const [avatar, setAvatar] = useState<PickedAvatar | null>(null);
-  const [example, setExample] = useState<Example>(examples[0]);
-  const [style, setStyle] = useState<Starter>('classic');
+  const [example, setExample] = useState<Example>(examples[2]);
+  const [prints, setPrints] = useState<Partial<Record<Example['id'], HTMLImageElement>>>({});
+  const [style, setStyle] = useState<Starter>(example.style);
   const [personal, setPersonal] = useState<PublicHat | null>(null);
   const [knitting, setKnitting] = useState(false);
   const [guide, setGuide] = useState(false);
-  const covered = knitting || guide;
-  const chosen = useRef(false);
+  const [gallery, setGallery] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const covered = knitting || guide || gallery || sharing;
+  const [chosen, setChosen] = useState(false);
   const suggested = useMemo(() => avatar ? recommendHat(avatar.pixels, avatar.anchor) : null, [avatar]);
   const [pins, setPins] = useState(rack);
   const [second, setSecond] = useState(false);
@@ -89,7 +93,7 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
   const items = useMemo(() => pins.slice(start, start + 4).map(s =>
     ({ key: s, style: s, gift: starterGift(s) })), [pins, start]);
   function wear(next: Starter, picked = true) {
-    chosen.current = picked;
+    setChosen(picked);
     if (picked) setPlacing(false);
     setBefore(false);
     carryFit(next);
@@ -97,6 +101,27 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
     if (next === style) return;
     setPins(current => current.map(s => s === next ? style : s));
     setStyle(next);
+  }
+  function tryPersonal(hat: PublicHat) {
+    setChosen(true);
+    carryFit(cutFor(hat, style));
+    setPlacing(false);
+    setPersonal(hat);
+    setKnitting(false);
+    setGallery(false);
+    openRoom();
+  }
+  function pick(value: PickedAvatar) {
+    if (!chosen) wear(recommendHat(value.pixels, value.anchor), false);
+    setPrints({});
+    setFit(null); setBefore(false); setPlacing(!value.anchor); setAvatar(value);
+  }
+  function createInvitation() {
+    setSharing(false); setFitting(false); setGallery(false); setBefore(false); setInvite(true);
+  }
+  function openShare() {
+    if (avatar && !mine) createInvitation();
+    else setSharing(true);
   }
   function openRoom() {
     setBefore(false);
@@ -109,17 +134,27 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
   const originalPose = useMemo(() => {
     const cut = cutFor(personal, style);
     if (!avatar) return exampleFit(example, cut);
-    return avatar.anchor ? localFit(avatar.anchor, cut) : undefined;
+    return localFit(avatar.anchor ?? UNANALYSED, cut);
   }, [example, personal, style, avatar]);
 
   function carryFit(cut: Starter) {
-    if (!fit || !originalPose) return;
-    const next = avatar?.anchor ? localFit(avatar.anchor, cut) : exampleFit(example, cut);
+    if (!fit) return;
+    const next = avatar ? localFit(avatar.anchor ?? UNANALYSED, cut) : exampleFit(example, cut);
     setFit(transferFit(fit, originalPose, next));
   }
-  const showGuide = placing && !invite;
-  const hats = useMemo<StageHat[]>(() => before || showGuide ? [] : [{ ...gift.hat, by: '' }], [gift, before, showGuide]);
+  const showGuide = placing && !invite && !before;
+  // Only an untouched sample has a matching finished print. Keep page.avatarUrl
+  // as the original for comparisons, manual edits and all exports.
+  const print = !avatar && !chosen && !fit && !before && !personal && style === example.style
+    ? prints[example.id] : undefined;
+  const hats = useMemo<StageHat[]>(() => before ? [] : [{
+    ...gift.hat, by: '', ...(print && { id: 'print:' + example.id, print }),
+  }], [gift, before, print, example]);
   useEffect(() => { stage.current?.wear(hats); }, [hats]);
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (invite) nameRef.current?.focus({ preventScroll: true });
+  }, [invite]);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [stageDone, setStageDone] = useState(false);   // the preview failed, or STAGE_WAIT_MS passed: no loading line
@@ -129,7 +164,7 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
     return () => clearTimeout(id);
   }, []);
   const size = useSyncExternalStore(subscribeSize, sizeSnapshot, () => '');
-  const mine = useSyncExternalStore(noSubscribe, ownedSnapshot, () => null);
+  const mine = useSyncExternalStore(subscribeStore, ownedSnapshot, () => null);
   /** The form works once the page is hydrated (the server sends it disabled); the live preview may come later. */
   const hydrated = useSyncExternalStore(noSubscribe, onClient, onServer);
 
@@ -147,8 +182,8 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
   const page = useMemo(() => {
     return {
       slug: 'home:' + shownName, name: shownName, avatarUrl: avatar?.url ?? '/examples/' + example.id + '.webp',
-      anchor: originalPose ? { ...originalPose, corner: false } : UNANALYSED,
-      palette, fit: fit ?? originalPose ?? null,
+      anchor: { ...originalPose, corner: false },
+      palette, fit: fit ?? originalPose,
     };
   }, [shownName, avatar, example, originalPose, palette, fit]);
 
@@ -167,7 +202,7 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
     try {
       const { page: made, ownerToken } = await createPage(clean, avatar.blob, locale, refFromSearch(window.location.search));
       const self = made.gifts.find(isStarter);
-      if (personal || (self && (style !== 'classic' || page.fit))) {
+      if (personal || self) {
         // The page already exists. An interrupted wardrobe save should not create a duplicate page.
         try {
           const selected = personal ? await (await import('@/lib/knitApi')).publishPersonal(made.slug, ownerToken, personal.id) : self;
@@ -196,29 +231,42 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
       <SweaterStage page={page} hats={hats} stageRef={stage} labelBottom={box.bottom} muted paused={sideways || fitting || covered} ariaLabel={t('stage.label')} onReady={() => { setReady(true); stage.current?.wear(hats); }} onFail={() => setStageDone(true)} />
       {hydrated && !fitting && !covered && !backup && !busy && <>
         <LanguageSwitch />
-        <button className={'label tagbtn ' + styles.guide} type="button" onClick={() => setGuide(true)}>
-          {locale === 'zh-CN' ? '怎么玩' : 'How to play'}<span aria-hidden="true">?</span>
-        </button>
+        <div className={styles.tools}>
+          <button className="label tagbtn" type="button" onClick={() => setGallery(true)} aria-haspopup="dialog">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+              <path d="M7.5 5a2.5 2.5 0 1 1 3.8 2.1Q10 7.8 10 9L2 14a1.1 1.1 0 0 0 .6 2h14.8a1.1 1.1 0 0 0 .6-2l-8-5"/>
+            </svg>
+            {t('home.gallery')}
+          </button>
+          <button className="label tagbtn" type="button" onClick={() => setGuide(true)}>
+            {locale === 'zh-CN' ? '怎么玩' : 'Guide'}<span aria-hidden="true">?</span>
+          </button>
+        </div>
       </>}
       {guide && <PocketGuide allowFusion={allowFusion} onClose={() => setGuide(false)} />}
-      {ready && !fitting && !covered && !backup && !busy && <HatRail home items={items} worn={before || showGuide ? undefined : gift}
-        brim={avatar && !invite && fit?.mode !== 'patch' ? { fit: page.fit ?? defaultFit(page.anchor, 'photo'), prompt: showGuide,
+      {ready && print && !fitting && !covered && <span className={styles.print}>
+        {locale === 'zh-CN' ? 'AI 融合效果' : 'AI blend'}
+      </span>}
+      {ready && !fitting && !covered && !backup && !busy && <HatRail home items={items} worn={before ? undefined : gift}
+        brim={avatar && !invite && fit?.mode !== 'patch' ? { fit: page.fit, prompt: showGuide,
           onPlace: pose => { setFit(pose); setBefore(false); setPlacing(false); },
         } : undefined}
         onChoose={item => { if (item.style) wear(item.style); }} onPortrait={openRoom} />}
-      {knitting && <PersonalSheet avatar={avatar ?? undefined} onClose={() => setKnitting(false)} onTry={hat => {
-        chosen.current = true;
-        carryFit(cutFor(hat, style));
-        setPersonal(hat); setKnitting(false); openRoom();
-      }} />}
-      {fitting && <FittingRoom preview startDrawing={showGuide} allowFusion={allowFusion && !!avatar} initialFit={originalPose}
+      {gallery && <HomeGallery mine={mine} onShare={openShare} onClose={() => setGallery(false)}
+        onDesign={() => { setGallery(false); setKnitting(true); }}
+        onWear={next => { wear(next); setGallery(false); }} onTry={tryPersonal} />}
+      {knitting && <PersonalSheet avatar={avatar ?? undefined} onClose={() => setKnitting(false)} onTry={tryPersonal} />}
+      {fitting && <FittingRoom preview allowFusion={allowFusion && !!avatar} initialFit={originalPose}
         onKeepPreview={value => { setFit(value); setPlacing(false); }}
-        onInvite={avatar ? value => { setFit(value); setPlacing(false); setFitting(false); setInvite(true); } : undefined} avatarUrl={page.avatarUrl} anchor={page.anchor} gift={gift} fit={page.fit}
+        onInvite={value => { setFit(value); setPlacing(false); openShare(); }} avatarUrl={page.avatarUrl} anchor={page.anchor} gift={gift} fit={page.fit}
         onClose={() => setFitting(false)} onApply={async value => { setFit(value); setPlacing(false); setFitting(false); }} />}
+      {sharing && <ShareStart mine={mine} hasPhoto={!!avatar} onClose={() => setSharing(false)}
+        onCreate={value => { if (value) pick(value); createInvitation(); }} onError={code => toast(errorText(code))} />}
       <div className={'col title-row spread' + (mine ? '' : ' ' + styles.centered)} style={{ top: box.top }}>
         <h1 className={'label ask home-title' + (ready || stageDone ? ' on' : '')}>
-          {t(showGuide ? 'home.place' : 'home.title')}
-          <small>{t(showGuide ? 'home.trace' : avatar && !invite ? 'home.adjust' : 'home.sub')}</small>
+          {invite ? (locale === 'zh-CN' ? '朋友会看到这张' : 'What friends see') : t(avatar ? 'home.place' : 'home.title')}
+          <small>{print && allowFusion ? (locale === 'zh-CN' ? '定制帽子，再用 AI 融合更自然' : 'Try AI blend on a custom hat')
+            : invite ? t('card.ask') : t(showGuide ? 'home.trace' : avatar ? 'home.adjust' : 'home.sub')}</small>
         </h1>
         {/* aria-label: the <wbr>s would otherwise read as gaps between the words */}
         {mine && <Link className="label tagbtn home-back" href={'/p/' + mine} aria-label={t('home.back')}>{betweenWords(t('home.back'), locale)}</Link>}
@@ -226,11 +274,20 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
       {!ready && !stageDone && <LoadingLine text={t('loading.thread')} />}
       <form inert={fitting || covered} data-photo={!!avatar || undefined} className={'sheet static home-form ' + styles.home} data-invite={invite || undefined} onSubmit={submit} aria-label={t('home.title')}>
         <fieldset className="home-fields" disabled={!hydrated || busy}>
+          {avatar && !invite && <div className={styles.steps}>
+            <strong>{locale === 'zh-CN' ? '挑帽子' : 'Pick a hat'}</strong>
+            <span>{locale === 'zh-CN' ? '调位置' : 'Adjust'}</span>
+            <span>{allowFusion ? locale === 'zh-CN' ? '保存或 AI 融合' : 'Save or AI blend' : t('save.title')}</span>
+          </div>}
           {!invite && <div className={styles.switches}>
-            <button type="button" aria-pressed={before || showGuide} onClick={() => { if (showGuide) setPlacing(false); else setBefore(b => !b); }}>
-              {t(before || showGuide ? 'home.after' : 'home.before')}
+            <button type="button" aria-pressed={before} onClick={() => setBefore(b => !b)}>
+              {t(before ? 'home.after' : 'home.before')}
             </button>
-            <button type="button" className={styles.knit} onClick={() => setKnitting(true)}>{t('knit.mine')}</button>
+            <button type="button" className={styles.knit} onClick={() => setKnitting(true)}
+              aria-label={t('knit.mine')} aria-describedby="design-hint" aria-haspopup="dialog">
+              <strong><span aria-hidden="true">✦ </span>{t('knit.mine')}</strong>
+              <small id="design-hint">{locale === 'zh-CN' ? '写几个字，或给一张图' : 'From words or a photo'}</small>
+            </button>
             <button type="button" onClick={() => setSecond(b => !b)}>
               <span aria-hidden="true">↻ </span>{t(second ? 'home.prevRack' : 'home.nextRack')}
             </button>
@@ -238,26 +295,31 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
           {!avatar && <div className={styles.examples} role="group" aria-label={t('home.examples')}>
             {examples.map(item => (
               <button type="button" key={item.id} aria-label={t(`home.${item.id}`)} aria-pressed={example === item} onClick={() => {
-                wear(item.style, false); setExample(item); setFit(null);
+                if (!personal) wear(item.style, false);
+                else if (example === item) return;
+                setBefore(false); setExample(item); setFit(null);
               }}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- 156px local WebP thumbnails */}
-                <img alt="" src={'/examples/' + item.id + '-' + item.style + '.webp'} />
+                {/* eslint-disable-next-line @next/next/no-img-element -- the canvas reuses these local WebP images */}
+                <img alt="" src={'/examples/' + item.id + '-' + item.style + '.webp'} ref={image => {
+                  if (!image || prints[item.id]) return;
+                  const loaded = () => setPrints(current => ({ ...current, [item.id]: image }));
+                  if (image.naturalWidth) loaded(); // Already loaded before hydration.
+                  else image.addEventListener('load', loaded, { once: true });
+                  return () => image.removeEventListener('load', loaded);
+                }} />
                 {t(`home.${item.id}`)}
               </button>
             ))}
           </div>}
           {suggested && !invite && <button className={styles.suggested} type="button" aria-pressed={!personal && suggested === style}
-            onClick={() => wear(suggested)}>
+            onClick={() => wear(suggested, false)}>
             <span aria-hidden="true" className={styles.miniHat}>
               {/* eslint-disable-next-line @next/next/no-img-element -- same local WebP as the selected starter */}
               <img src={starterImage(suggested).url} alt="" />
             </span>{t('home.suggested')} · {hatTitle(starterGift(suggested).hat, t)}
           </button>}
           <div className={avatar ? 'home-row' : styles.upload}>
-            <AvatarPicker value={avatar} onPick={value => {
-              if (!chosen.current) wear(recommendHat(value.pixels, value.anchor), false);
-              setFit(null); setBefore(false); setPlacing(!value.anchor); setAvatar(value);
-            }} onError={code => toast(errorText(code))} />
+            <AvatarPicker value={avatar} onPick={pick} onError={code => toast(errorText(code))} />
             {avatar && !invite && <button className={'btn snow ' + styles.save} type="button" onClick={openRoom}>
               {t('home.fitSave')}
             </button>}
@@ -265,6 +327,7 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
               <label className="field home-name">
                 {t('home.nameLabel')}
                 <input
+                  ref={nameRef}
                   value={name} placeholder={t('home.namePlaceholder')} autoComplete="nickname" enterKeyHint="done"
                   onChange={e => setName((e.nativeEvent as InputEvent).isComposing ? e.target.value : limitName(e.target.value))}
                   onCompositionEnd={e => setName(limitName(e.currentTarget.value))}
@@ -280,17 +343,23 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
             </div>
             <p className="home-privacy">{t('home.privacy')}{personal && ' ' + t('home.withHat')}</p>
             <button type="button" className={styles.link} onClick={() => setInvite(false)}>{t('home.return')}</button>
-          </> : <>
-            {allowFusion && !avatar ? <div className={styles.examplesLink}>
-              <span>{locale === 'zh-CN' ? '试戴在本机，不用登录' : 'No sign-in needed'}</span>
-              <button type="button" onClick={() => setGuide(true)}>
-                {locale === 'zh-CN' ? '看融合效果' : 'See AI examples'} <span aria-hidden="true">›</span>
-              </button>
-            </div> : <p className="home-privacy">{t(avatar ? 'home.fitHint' : 'home.local')}</p>}
-            {avatar && <button type="button" className={styles.link} onClick={() => setInvite(true)}>
+          </> : avatar ? (
+            <button type="button" className={styles.inviteLink} onClick={openShare}>
               {t('home.invite')} <span aria-hidden="true">›</span>
-            </button>}
-          </>}
+            </button>
+          ) : (
+            <div className={styles.examplesLink}>
+              {allowFusion ? <>
+                <span>{locale === 'zh-CN' ? '免费保存 · 不用登录' : 'Free · No sign-in'}</span>
+                <button type="button" onClick={() => setGuide(true)}>
+                  {locale === 'zh-CN' ? '看融合效果' : 'See blend examples'}
+                </button>
+              </> : <span>{t('home.local')}</span>}
+              <button type="button" className={styles.inviteLink} onClick={openShare}>
+                {t('home.invite')} <span aria-hidden="true">›</span>
+              </button>
+            </div>
+          )}
         </fieldset>
       </form>
       {backup && <OwnerKeySheet link={backup.link} temporary onClose={() => router.push('/p/' + backup.slug)} />}

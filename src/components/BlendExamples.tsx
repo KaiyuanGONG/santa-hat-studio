@@ -9,8 +9,7 @@ const samples = [
   ['anime', '漫画', 'Anime'], ['mono', '黑白照', 'B&W'],
 ] as const;
 
-/** The same four fictional model trials as in the release notes. The originals
- * and finished portraits are lazy-loaded static examples, never live jobs. */
+/** Static comparisons from actual model trials. Switching never starts a job. */
 export default function BlendExamples() {
   const zh = useLocale() === 'zh-CN';
   const [picked, setPicked] = useState(0);
@@ -31,5 +30,8 @@ export default function BlendExamples() {
     <div className={styles.tabs} role="group" aria-label={zh ? '切换融合示例' : 'Example portraits'}>
       {samples.map(([id, name, en], i) => <button key={id} type="button" onClick={() => setPicked(i)} aria-pressed={i === picked}>{zh ? name : en}</button>)}
     </div>
+    <p className={styles.tip}>{zh
+      ? '定制的帽子也能融合。先大致戴好，AI 会顺着头型和画风重画帽子。'
+      : 'Custom hats work too. Set a rough fit and AI will redraw the hat to match your portrait.'}</p>
   </div>;
 }

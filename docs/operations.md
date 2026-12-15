@@ -185,7 +185,7 @@ its estimate atomically in `events`. Check provider billing and alerts separatel
 | Photo or word hat image (`gen`) | $0.042 or $0.025 | Tier N kit hat |
 | Avatar analysis (`analysis`) | $0.001 per call | Neutral analysis |
 | Bilingual writing (`hat_copy`) | $0.005 for both languages | Local recipe and joke |
-| Confirmed portrait blend (`gen`, `page_id` starts with `fusion:`) | $0.040 | Keep the local try-on and credit |
+| Confirmed portrait blend (`gen`, `page_id` starts with `fusion:`) | $0.045 for two images, $0.040 for legacy single-image edits | Keep the local try-on and credit |
 | Experimental portrait edit (`outpaint`) | $0.10 | Original photo remains available |
 
 Only image generation can release its reservation, when no separate generation occurred or the provider
@@ -205,15 +205,25 @@ repair a missed award. Do not remove historical credit or award events from the 
 On a fresh browser, `GET /api/fusion` shows the base allowance. It never submits an edit.
 A restored management link grants page access but does not transfer credits between devices.
 
-The server checks the preview, takes a shared generation reservation and a 70-second lock for the current credit,
-then edits once. A validated and moderated output commits the credit immediately before the HTTP response.
-A connection drop after that point can lose the result. There is no server-side album or automatic paid retry.
-The local album is best effort. See [retention and consent](studio.md#english).
+Only explicit confirmation sends a new edit to [`POST /api/fusion`](../src/app/api/fusion/route.ts).
+The current client supplies a 1024 × 1024 avatar crop (`frame`), a separate 512 × 512 transparent hat PNG
+(`hat`) and a numeric brim hint (`guide`, with position, width and rotation). The two PNGs share a
+4,300,000-byte limit. The server requires `hat` and `guide` together. Older clients may send just a
+composited `frame` with the same confirmation header. No uncropped source file, name or message is sent
+to the image editor. Never log multipart bodies, image data or management tokens.
 
-For a reference point, the last five synthetic tests used a single 1024 px preview each. A typical one reported
-1,024 image input tokens, 320 text input tokens and 824 output tokens. Using the
-[model rates](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare) checked for this release,
-the image edit alone came to about $0.035. This is a sample estimate. Check current provider prices and actual billing.
+The [server](../src/server/fusion.ts) validates and moderates each input, reserves the applicable amount
+against the shared budget and locks the current credit for 70 seconds. Both paths use **one** OpenAI image
+edit. A definite provider refusal releases the corresponding reservation. An ambiguous timeout or a rejected
+output can still incur a charge, so the reservation stays in place. Only a valid, moderated result consumes
+a browser credit. That happens immediately before the HTTP response, so a connection drop can lose the result.
+There is no server-side album or automatic paid retry. See [local recovery and consent](studio.md#english).
+
+One two-image test with `gpt-image-2.6-flare` at 1024 × 1024 and low quality used 2,048 image input tokens,
+about 302 text input tokens and 824 image output tokens. The estimated edit cost was **$0.0426**.
+A previous single-image test came to about $0.035. These are sample estimates, separate from the budget
+reservations above. Check the [model rates](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare)
+and your provider's actual bill when sizing a deployment.
 
 ```sql
 -- Studio activity over 24 hours. Count only successful blend events as used credits.

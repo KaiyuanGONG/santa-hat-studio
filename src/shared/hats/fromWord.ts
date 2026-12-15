@@ -1,5 +1,6 @@
 import type { HatPattern, HatSpec } from '@/shared/types';
 import { hsl2hex, shade } from '@/shared/color';
+import { knitIdea } from './ideas';
 import { PRESETS, hash, hash2, knitStyle, shapeHint, type PresetId } from './kit';
 
 const TABLE: [RegExp, PresetId][] = [
@@ -24,6 +25,8 @@ export function hatFromWord(word: string): HatSpec {
   const w = (word || '').trim();
   if (!w) return PRESETS.classic;
   const label = { name: '「' + w + '」帽', from: '「' + w + '」' };
+  const idea = knitIdea(w);
+  if (idea) return { ...idea, ...label };
   const shape = shapeHint(w), detail = PATTERNS.find(([re]) => re.test(w))?.[1];
   const named = COLOURS.find(([re]) => re.test(w))?.[1];
   if (!detail && (!shape || !named)) {

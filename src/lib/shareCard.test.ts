@@ -1,6 +1,6 @@
 // The share card's pure parts: what the QR code carries, where it sits, which templates are offered, text that fits.
 import { vi } from 'vitest';
-import { CARD_CROP, CARD_H, CARD_W, cardHost, cardQr, columnLayout, CONTENT_TOP, contentBottom, HEADLINE_SHOW, LINE, QR_BORDER, QR_MIN, QR_QUIET, qrPanel, shareChoice, TEXT_W } from './shareCard';
+import { CARD_CROP, CARD_H, CARD_W, cardHost, cardQr, columnLayout, CONTENT_TOP, contentBottom, HEADLINE_ASK, HEADLINE_SHOW, LINE, QR_BORDER, QR_MIN, QR_QUIET, qrPanel, shareChoice, TEXT_W } from './shareCard';
 import { breakTokens, ellipsize, fitLines, type Measure } from './textFit';
 import { qrMatrix } from './qr';
 import type { Rarity } from '@/shared/rarity';
@@ -87,6 +87,19 @@ describe('which templates are offered', () => {
 const measure: Measure = (text, px) => [...text].reduce((w, ch) => w + (/[　-鿿＀-￯]/u.test(ch) ? px : px * 0.56), 0);
 
 describe('text on the card never overflows', () => {
+  test('the invitation asks for one word and gives the scan action separately, with the name on the tag', () => {
+    for (const [locale, ask, scan] of [
+      ['zh-CN', '用一个词形容我', '扫码给我织顶帽子'],
+      ['en', 'Describe me in one word', 'Scan to knit me a hat'],
+    ] as const) {
+      expect(t(locale, 'card.ask')).toBe(ask);
+      expect(t(locale, 'card.scan')).toBe(scan);
+      const { lines, px } = fitLines(measure, ask, TEXT_W, HEADLINE_ASK);
+      expect(lines.join('').replace(/\s/g, '')).toBe(ask.replace(/\s/g, ''));
+      for (const line of lines) expect(measure(line, px)).toBeLessThanOrEqual(TEXT_W);
+    }
+  });
+
   test('break pieces: Latin words stay whole, CJK breaks per character, punctuation stays with its neighbour', () => {
     expect(breakTokens("Sam's Christmas sweater")).toEqual(["Sam's", ' ', 'Christmas', ' ', 'sweater']);
     expect(breakTokens('我的毛衣：40 分，「暴富」帽')).toEqual(['我', '的', '毛', '衣：', '40', ' ', '分，', '「暴', '富」', '帽']);
@@ -137,8 +150,7 @@ describe('text on the card never overflows', () => {
 describe('the show card keeps the avatar big', () => {
   const headline = (locale: 'zh-CN' | 'en') => hatCounts(12, 13, (k, v) => t(locale, k, v));
   const zh = headline('zh-CN');
-  test('the invite uses the recipient’s name and the poster separates the starter hat', () => {
-    expect(t('zh-CN', 'card.ask', { name: '小满' })).toBe('给小满送顶圣诞帽吧');
+  test('the poster separates the starter hat from gifts', () => {
     expect(zh).toBe('朋友送 12 顶 · 自选 1 顶');
     expect(headline('en')).toBe('12 gifts · 1 starter hat');
   });

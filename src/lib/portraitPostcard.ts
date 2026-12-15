@@ -16,13 +16,13 @@ export function postcardDetails(gift: PublicGift, locale: Locale, t: Translate, 
   const zh = locale === 'zh-CN', trial = sampleTier(gift);
   const title = hatTitle(gift.hat, t);
   const { badge, line } = hatCardCopy(gift.hat, null, locale, t);
-  const tier = gift.hat.status !== 'ready' ? (zh ? '基础款' : 'BASIC') : trial ? t('rail.sample', { tier: trial }) :
-    isStarter(gift) ? (zh ? '免费款' : 'FREE') : gift.hat.rarity;
+  const tier = gift.hat.status !== 'ready' ? (zh ? '基础针织' : 'CLASSIC') : trial ? t('rail.sample', { tier: trial }) :
+    isStarter(gift) ? (zh ? '冬日款' : 'WINTER') : gift.hat.rarity;
   const url = new URL(slug ? '/p/' + encodeURIComponent(slug) : '/', new URL(origin).origin);
   return { title, line, badge, tier, url: url.href, host: url.host,
     heading: zh ? '给头像过个冬' : 'Winter, knitted.',
-    invite: slug ? (zh ? '下一顶，你来织？' : 'Knit my next hat?') : (zh ? '你会戴哪一顶？' : 'Which one is yours?'),
-    action: slug ? (zh ? '扫码给我送一顶' : 'Scan to send a hat') : (zh ? '扫码，免费给头像戴帽子' : 'Scan to try a hat for free') };
+    invite: slug ? (zh ? '哪个词最像我？' : 'Me in one word?') : (zh ? '今天戴这顶过冬' : 'Winter mode: on.'),
+    action: slug ? (zh ? '扫码给我织顶帽子' : 'Scan to knit me a hat') : (zh ? '扫码给头像换顶毛线帽' : 'Scan to try on a winter knit') };
 }
 
 export async function makePortraitPostcard(image: string, gift: PublicGift, locale: Locale, t: Translate, slug?: string) {

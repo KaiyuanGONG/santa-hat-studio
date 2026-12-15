@@ -1,0 +1,18 @@
+.sheet.sheet { z-index: 9; text-align: center; }
+:global(.backdrop):has(+ .sheet) { z-index: 8; background: #23160e54; }
+:global(body):has(.sheet) :global(.crop-backdrop) { z-index: 10; }
+.sheet .invitation {
+  margin: 14px auto 4px; padding: 18px 12px 20px; border: 1.5px dashed #c19665;
+  border-radius: 17px; background: #fffaf0;
+  display: grid; justify-items: center; gap: 10px;
+}
+.invitation strong { font: 700 17px/1.35 var(--body); text-wrap: balance; color: #174e43; }
+.sheet .invitation p { margin: 0 0 5px; text-wrap: balance; }
+.sheet .invitation :global(.btn) { width: auto; min-width: 70%; text-decoration: none; }
+.sheet .invitation :global(.home-try) {
+  background: var(--xmas); color: var(--xmasInk); height: 46px; border: none;
+  border-radius: 30px; overflow: visible; font-size: 17px;
+}
+.link { color: #23594b; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; border: none; padding: 0 5px; background: none; font: 700 14px/1.4 var(--body); min-height: 40px; }
+.site { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; font-size: 13px; margin-top: 6px; gap: 0 3px; }
+.sheet > input { width: 100%; }

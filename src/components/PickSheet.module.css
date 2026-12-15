@@ -1,0 +1,64 @@
+.sheet p.balance {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.balance span { display: inline-block; }
+.sheet .word { margin-top: 8px; }
+
+.sheet .ideas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.sheet .ideas button {
+  min-height: 36px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #ffe4dc;
+  font-size: 13px;
+}
+
+.sheet .ideas button:nth-child(2) { background: #e2ebfb; }
+.sheet .ideas button:nth-child(3) { background: #ffedb9; }
+.sheet .ideas button:is(:active, [data-selected]) {
+  border-style: solid;
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.sheet label.photo {
+  flex-direction: row;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 32%, transparent);
+  background: #fffdf8;
+}
+
+.sheet .photo :global(.opt-text) :global(.opt-note) {
+  font-size: 12px;
+  opacity: .9;
+}
+
+.sheet .tiles > button {
+  border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  padding: 4px 3px 6px;
+}
+
+.sheet .tiles > button span { max-width: 100%; }
+
+@media (max-width: 359px), (max-height: 700px) {
+  .sheet label.photo {
+    gap: 7px;
+    margin-top: 7px;
+    padding: 6px 8px;
+  }
+
+  .sheet .photo :global(.opt-text) > span:first-of-type { display: none; }
+  .sheet .tiles canvas { width: min(48px, 100%); }
+  .sheet .tiles > button { padding-block: 3px 4px; }
+  .sheet .ideas { margin-top: 6px; }
+}

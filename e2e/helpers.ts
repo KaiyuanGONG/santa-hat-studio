@@ -45,7 +45,7 @@ export async function flingUp(page: Page): Promise<void> {
 
 export async function createPageViaApi(request: APIRequestContext, name = '小满'): Promise<{ slug: string; ownerToken: string }> {
   const created = await request.post('/api/pages', {
-    multipart: { name, avatar: { name: 'a.png', mimeType: 'image/png', buffer: readFileSync('e2e/fixtures/avatar.png') } },
+    multipart: { name, avatar: { name: 'a.png', mimeType: 'image/png', buffer: readFileSync('docs/ai/av_cat.png') } },
   });
   expect(created.status()).toBe(201);
   const { page, ownerToken } = await created.json();

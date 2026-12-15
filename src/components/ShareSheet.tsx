@@ -7,11 +7,12 @@ import { useToast } from '@/components/Toast';
 import { track } from '@/lib/api';
 import { dataUrl } from '@/lib/dataUrl';
 import { plainPageUrl } from '@/lib/ownership';
-import { copyLink as copyToClipboard, sendLink } from '@/lib/share';
+import { copyLink as copyToClipboard, linkText, sendLink } from '@/lib/share';
 import { prepareShareCard, shareChoice, type CardTemplate, type ShareCardMaker } from '@/lib/shareCard';
 import { isWeChat } from '@/lib/wechat';
 import { PAGE_MAX_GIFTS } from '@/shared/limits';
 import type { PublicHat, PublicPage } from '@/shared/types';
+import styles from './ShareSheet.module.css';
 
 /** The picker's thumbnails are the real card drawn at this scale (216×288), one after another once the big one is up. */
 const THUMB_SCALE = 0.2;
@@ -63,7 +64,7 @@ export default function ShareSheet({ page, url, title, who, hat, onClose }: Shar
   const [cards, setCards] = useState<Partial<Record<CardTemplate, Card>>>({});
   const [thumbs, setThumbs] = useState<Partial<Record<CardTemplate, string>>>({});
   const [tick, setTick] = useState(0);
-  const [showLink, setShowLink] = useState(false);
+  const [manual, setManual] = useState<'invite' | 'link' | null>(null);
   const busy = useRef(false);
   /** The current load (one per attempt); a render from a load that has gone (retry, close) is thrown away. */
   const session = useRef({ live: false });
@@ -133,19 +134,27 @@ export default function ShareSheet({ page, url, title, who, hat, onClose }: Shar
     if (maker === 'failed') { setMaker(null); setAttempt(n => n + 1); return; }
     setCards(m => { const next = { ...m }; delete next[selected]; return next; });
   }
-  /** 「复制链接」: counted as a `share` once the copy worked; otherwise the link is shown to copy by hand. */
-  async function copyLink(): Promise<void> {
-    const ok = await copyToClipboard(input.url);
+  // Only the owner of a page that can still receive gifts can ask for one in the first person.
+  const invite = input.who === 'owner' && input.page.giftCount < PAGE_MAX_GIFTS ? t('meta.pageDescriptionEmpty') : undefined;
+  function copied(text?: string): void {
+    setManual(null);
+    track('share', slug);
+    toast(t(text ? 'shareCard.inviteCopied' : 'share.copied'));
+  }
+  async function copyLink(text?: string): Promise<void> {
+    const ok = await copyToClipboard(input.url, text);
     if (!session.current.live) return;
-    if (ok) { track('share', slug); toast(t('share.copied')); } else { setShowLink(true); toast(t('shareCard.copyFailed')); }
+    if (ok) { copied(text); return; }
+    setManual(text ? 'invite' : 'link');
+    toast(t('shareCard.copyFailed'));
   }
   /** 「发给朋友」: the system share sheet, else a copy; counted once it went out, not when cancelled; a failure says so. */
   async function send(): Promise<void> {
-    const res = await sendLink(input.url, title);
+    const res = await sendLink(input.url, title, invite);
     if (!session.current.live || res === 'cancelled') return;
-    if (res === 'failed') { setShowLink(true); toast(t('shareCard.shareFailed')); return; }
-    track('share', slug);
-    if (res === 'copied') toast(t('share.copied'));
+    if (res === 'failed') { setManual(invite ? 'invite' : 'link'); toast(t('shareCard.shareFailed')); return; }
+    if (res === 'copied') copied(invite);
+    else track('share', slug);
   }
   async function sendImage(file: File): Promise<void> {
     try {
@@ -155,19 +164,24 @@ export default function ShareSheet({ page, url, title, who, hat, onClose }: Shar
       if (session.current.live && !(e instanceof DOMException && e.name === 'AbortError')) toast(t('shareCard.imageFailed'));
     }
   }
-  const full = input.page.giftCount >= PAGE_MAX_GIFTS;
   const names: Record<CardTemplate, string> = { ask: t('shareCard.ask'), show: t('shareCard.show'), opened: t('shareCard.opened') };
   const failed = maker === 'failed' || card === 'failed';
 
   return (
     <Sheet open onClose={onClose} onBackdrop={onClose} title={t('shareCard.title')} className="sharecard" closeLabel={t('shareCard.close')}>
+      {invite && <strong className={styles.prompt}>{invite}</strong>}
       <div className="actions share-invite">
-        <button type="button" className="btn small" onClick={() => void copyLink()}>{t(full ? 'shareCard.copyPage' : 'shareCard.copyLink')}</button>
-        {typeof navigator.share === 'function' && <button type="button" className="btn small plain" onClick={() => void send()}>{t('share.send')}</button>}
+        {invite && <button type="button" className="btn small" onClick={() => void copyLink(invite)}>{t('shareCard.copyInvite')}</button>}
+        <div className={styles.options}>
+          <button type="button" className={invite ? styles.secondary : 'btn small'} onClick={() => void copyLink()}>{t(invite ? 'shareCard.copyLink' : 'shareCard.copyPage')}</button>
+          {typeof navigator.share === 'function' && <button type="button" className={invite ? styles.secondary : 'btn small plain'} onClick={() => void send()}>{t('share.send')}</button>}
+        </div>
       </div>
-      {showLink && (
+      {manual && (
         <div className="row share-link">
-          <input readOnly value={input.url} aria-label={t('share.link')} onFocus={e => e.currentTarget.select()} />
+          {manual === 'invite'
+            ? <textarea readOnly rows={3} className={styles.manual} value={linkText(input.url, invite)} aria-label={t('shareCard.copyInvite')} onFocus={e => e.currentTarget.select()} />
+            : <input readOnly value={input.url} aria-label={t('share.link')} onFocus={e => e.currentTarget.select()} />}
         </div>
       )}
       {choice.templates.length > 1 && (
@@ -193,7 +207,7 @@ export default function ShareSheet({ page, url, title, who, hat, onClose }: Shar
         <div className="share-card wait" role="status">{t('save.knitting')}</div>
       )}
       {/* WeChat's webview does not download blob: links: there the long-press line is the way, and says so first. */}
-      {ready && <p className={'save-line' + (wechat ? ' lead' : '')}>{t(full ? 'shareCard.longPressFull' : 'shareCard.longPress')}</p>}
+      {ready && <p className={'save-line' + (wechat ? ' lead' : '')}>{t(invite ? 'shareCard.longPress' : 'shareCard.longPressFull')}</p>}
       {ready && (!wechat || ready.file) && (
         <div className="actions">
           {!wechat && <a className="btn small plain" href={ready.href} download="santa-hat-card.png">{t('shareCard.save')}</a>}

@@ -3,7 +3,7 @@ import type { Anchor, PortraitFit, PublicHat, Starter } from '@/shared/types';
 
 import type { LocalAnchor } from './recommend';
 
-// These four locally produced examples have hand-fitted brims. Private uploads
+// These examples have hand-fitted brims. Private uploads
 // start in full photo mode and never inherit the example's face coordinates.
 export const UNANALYSED: Anchor = { x: 0.5, y: 0.39, w: 0.37, tilt: 0, corner: false };
 const photo = (x: number, y: number, w: number, tilt: number): PortraitFit =>
@@ -11,6 +11,7 @@ const photo = (x: number, y: number, w: number, tilt: number): PortraitFit =>
 export const examples = [
   { id: 'girl', style: 'classic', fit: photo(0.482, 0.418, 0.338, -0.158) },
   { id: 'tabby', style: 'melon', fit: photo(0.523, 0.503, 0.412, -0.046) },
+  { id: 'studio', style: 'classic', fit: photo(0.496, 0.449, 0.526, -0.045) },
   { id: 'anime', style: 'night', fit: photo(0.515, 0.435, 0.588, -0.327) },
   { id: 'lake', style: 'deer', fit: photo(0.497, 0.544, 0.19, -0.016) },
 ] as const;
@@ -19,6 +20,10 @@ export type Example = (typeof examples)[number];
 /** Keep the tabby's flaps outside both eyes and leave the full crown in frame
  * on the illustrated close-up. Custom photos never inherit sample positions. */
 export function exampleFit(sample: Example, style?: Starter): PortraitFit {
+  if (sample.id === 'studio') {
+    if (style === 'berry') return photo(0.472, 0.428, 0.457, -0.07);
+    if (style === 'flap') return photo(0.496, 0.421, 0.545, -0.042);
+  }
   if (sample.id === 'tabby') {
     if (style === 'flap') return photo(0.529, 0.492, 0.65, -0.024);
     if (style === 'berry') return photo(0.484, 0.492, 0.53, -0.06);

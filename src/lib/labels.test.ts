@@ -73,10 +73,10 @@ test('preset tile captions: word-themed hats say where the word came from, the o
 
 test('an empty giver name shows the default name in the viewer\'s language', () => {
   expect(giverLabel('阿柴', zh)).toBe('阿柴');
-  expect(giverLabel('', zh)).toBe('路过的好心人');
-  expect(giverLabel('', (k, v) => t('en', k, v))).toBe('A kind stranger');
+  expect(giverLabel('', zh)).toBe('神秘织帽人');
+  expect(giverLabel('', (k, v) => t('en', k, v))).toBe('A mystery knitter');
   expect(hatMaterial(hat({ source: 'avatar', spec: { ...PRESETS.classic, id: 't3' } }), null, zh)).toContain('你的照片');
-  expect(hatMaterial(hat({ source: 'avatar', spec: { ...PRESETS.classic, id: 't3' } }), '', zh)).toBe('配方　路过的好心人的照片 80% · 毛线 15% · 祝福 5%');
+  expect(hatMaterial(hat({ source: 'avatar', spec: { ...PRESETS.classic, id: 't3' } }), '', zh)).toBe('配方　神秘织帽人的照片 80% · 毛线 15% · 祝福 5%');
 });
 
 test('labels work without Intl.Segmenter and never treat inherited names as presets', () => {
@@ -115,9 +115,9 @@ test('percent text: whole numbers bare, others with one decimal', () => {
 });
 
 test('tier line: tier name and odds; just the tier name when the source has no odds for it', () => {
-  expect(tierLine(hat({ source: 'avatar', rarity: 'SSR' }), zh)).toBe('SSR · 这一档的概率 10%');
-  expect(tierLine(hat({ source: 'word', rarity: 'SR' }), zh)).toBe('超稀有 · 这一档的概率 3%');
-  expect(tierLine(hat({ source: 'preset', rarity: 'N' }), (k, v) => t('en', k, v))).toBe('Common · 100% chance at this tier');
+  expect(tierLine(hat({ source: 'avatar', rarity: 'SSR' }), zh)).toBe('SSR · 这一档概率 10%');
+  expect(tierLine(hat({ source: 'word', rarity: 'SR' }), zh)).toBe('超稀有 · 这一档概率 3%');
+  expect(tierLine(hat({ source: 'preset', rarity: 'N' }), (k, v) => t('en', k, v))).toBe('Common · 100% drop rate');
   expect(tierLine(hat({ source: 'preset', rarity: 'UR' }), zh)).toBe('UR');
   expect(tierLine(hat({ source: 'word', status: 'failed', rarity: 'N' }), zh)).toBe(zh('tier.N'));
 });

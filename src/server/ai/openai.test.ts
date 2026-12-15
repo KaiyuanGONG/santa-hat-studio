@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import sharp from 'sharp';
 import { PRESETS } from '@/shared/hats/kit';
 import { hatFromWord } from '@/shared/hats/fromWord';
+import { customDesign } from '@/shared/hats/custom';
 import { openaiAnalyzer, openaiHatMaker, openaiModerator, openaiOutpainter } from './openai';
 import { withBlocklist, BLOCKLIST } from './blocklist';
 import { editPrompt, wordPrompt } from './prompts';
@@ -96,6 +97,19 @@ describe('openai seam', () => {
     const prompt = wordPrompt('圣诞', hatFromWord('圣诞'));
     expect(prompt).toContain('white fluffy cuff');
     expect(prompt).not.toContain('monochrome');
+  });
+
+  test.each([
+    ['橘猫开会', 'ginger tabbies'], ['Berries', 'wild strawberries'], ['今天不上班', 'white cat curled up asleep'],
+    ['嘴硬心软', 'blush heart'], ['Up late', 'black cat'], ['显眼包', 'shooting star'],
+  ])('the %s suggestion carries its embroidery into a different silhouette', (word, motif) => {
+    const knit = customDesign(hatFromWord(word), { shape: 'beret' });
+    const prompt = wordPrompt(word, knit);
+    expect(prompt).toContain('French beret');
+    expect(prompt).toContain(motif);
+    expect(prompt).toContain(knit.body + ', ' + knit.brim + ', ' + knit.accent);
+    expect(prompt).not.toMatch(/monochrome|Rebalance|unadorned/);
+    expect(prompt).toContain(JSON.stringify(word));
   });
   test('a solid white short cap sends only the body colour, including for the folded cuff', async () => {
     const design = { ...hatFromWord('纯色白短帽'), brim: '#aa3355', accent: '#990011' };

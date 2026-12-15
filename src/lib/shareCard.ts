@@ -154,14 +154,14 @@ function cardTexts(o: ShareCardInput, hat: PublicHat | null) {
   const summary = hatCounts(page.gifts.filter(g => !g.self).length, page.gifts.length, t);
   return {
     name, score,
-    ask: t('card.ask', { name }),
+    ask: t('card.ask'),
     show: summary,
     opened: hat ? (friend ? t('card.opened', { name, tier: hat.rarity }) : t('card.got', { tier: hat.rarity })) : '',
     hatName: hat ? hatTitle(hat, t) : '',
     tierName: hat ? t(`tier.${hat.rarity}`) : '',
     tiers: score > 0 ? tierLine(page, t) : '',
     scoreText: t('gallery.score', { score }),
-    scan: t(page.giftCount >= PAGE_MAX_GIFTS ? 'card.scanFull' : 'card.scan'),
+    scan: t(friend || page.giftCount >= PAGE_MAX_GIFTS ? 'card.scanFull' : 'card.scan'),
     host: cardHost(o.url),
   };
 }
@@ -440,7 +440,7 @@ function drawCard(sc: CardScene): void {
   sc.fabric.draw(g, { time: 0, bulge: null });
   qrBlock(sc);
   const bottom = contentBottom(sc.qr.length), top = CONTENT_TOP;
-  const counts = tx.tiers ? `${tx.scoreText} · ${tx.tiers}` : template === 'show' ? tx.scoreText : '';
+  const counts = template === 'ask' ? '' : tx.tiers ? `${tx.scoreText} · ${tx.tiers}` : template === 'show' ? tx.scoreText : '';
   const head = Math.max(sc.avatar.headRatio, PATCH_SNOW);
 
   if (template === 'opened' && sc.hat && sc.skin && sc.hatBox) {

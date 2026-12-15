@@ -37,7 +37,7 @@ export default function HatRail({ items, onChoose, onPortrait, canWear = true, h
       {worn && !isStarter(worn) && worn.hat.status === 'ready' &&
         <span className={styles.worn} data-tier={worn.hat.rarity}>{worn.hat.rarity}</span>}
       {onPortrait && (brim ?
-        <BrimTarget {...brim} hint={t(brim.prompt ? 'home.place' : 'rail.fit')} onTap={onPortrait} /> :
+        <BrimTarget {...brim} hint={t('rail.fit')} onTap={onPortrait} /> :
         <button className={styles.portrait} type="button" onClick={onPortrait} aria-label={t(bare ? 'rail.choose' : 'rail.fit')} />)}
     </div>
     {items.map(({ key, gift }, i) => {

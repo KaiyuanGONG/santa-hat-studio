@@ -11,7 +11,7 @@ export default function StudioLinks() {
       NoReason.fun <span>{zh ? '更多小玩意' : 'More toys'}</span><span aria-hidden="true"> ↗</span>
     </a>
     <a href="https://github.com/KaiyuanGONG/santa-hat-studio" target="_blank" rel="noopener noreferrer">
-      GitHub <span>{zh ? '源码' : 'Source'}</span><span aria-hidden="true"> ↗</span>
+      GitHub <span>{zh ? '给颗星' : 'Star'}</span><span aria-hidden="true"> ★</span>
     </a>
   </nav>;
 }

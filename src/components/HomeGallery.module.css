@@ -1,0 +1,30 @@
+.sheet.sheet { z-index: 8; max-height: 95%; overscroll-behavior: contain; color: var(--ink); }
+.sheet h2 { margin-right: 36px; }
+.sheet h3 { margin: 0; font: 700 16px/1.3 var(--body); }
+.sheet p { margin: 0 0 8px; font-size: 13px; }
+.sheet button:not(:global(.sheet-x)) { cursor: pointer; color: inherit; font: 600 13px/1.3 var(--body); touch-action: manipulation; }
+.row, .friends { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; margin: 8px 0 4px; }
+.row small { font-size: 12px; }
+.friends { padding: 5px 13px; color: #fff8e6; background: #185b50; border-radius: 12px; outline: 1px dashed #ffe49a; outline-offset: -4px; font-size: 13px; text-wrap: balance; }
+.friends a { color: inherit; text-underline-offset: 3px; }
+.sheet .friends button { border: 0; background: transparent; padding: 0 2px; min-height: 36px; white-space: nowrap; }
+.sheet .row button, .sheet .retry { min-height: 40px; padding: 5px 12px; background: #ffe2a0; border: 0; border-radius: 12px; color: #662b12; outline: 1px dashed #a95920; outline-offset: -4px; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.shelf { display: flex; gap: 8px; overflow-x: auto; padding: 4px; margin-inline: -4px; }
+.shelf button { flex: 0 0 calc((100% - 16px) / 3); }
+.grid button, .shelf button {
+  position: relative; min-width: 0; display: grid; align-content: center; gap: 3px; justify-items: center;
+  background: #fffcf6; border: 1px solid #d6bd93; border-radius: 14px; padding: 5px 3px 8px;
+  box-shadow: 0 2px 0 #664c2417;
+}
+.sheet canvas { width: 85%; max-width: 100px; height: auto; }
+.grid span, .shelf span { max-width: 100%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.shelf b { position: absolute; left: 3px; top: 4px; background: #f1e5d1; padding: 2px 7px; color: #502a1d; font-size: 11px; border-radius: 5px; transform: rotate(-6deg); }
+.shelf b[data-tier=R] { background: #d3ecf7; }
+.shelf b[data-tier=SR] { background: #ead8f8; }
+.shelf b[data-tier=SSR] { background: #ffdc72; }
+.shelf b[data-tier=UR] { background: linear-gradient(120deg, #ffc4c4, #fffbce, #84f4ee); }
+@media (max-width: 360px) {
+  .sheet button:not(:global(.sheet-x)) { font-size: 12px; }
+  .grid { gap: 6px; }
+}

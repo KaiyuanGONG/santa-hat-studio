@@ -6,11 +6,11 @@ import { isWeChat } from '@/lib/wechat';
 import { readBalance, submitFusion } from '@/lib/fuse';
 import { fusionFrame } from '@/lib/fusionFrame';
 import { compositionKey, forgetFusion, recalled, rememberFusion } from '@/lib/fusionCache';
-import type { FusionStatus } from '@/shared/fusion';
+import { FUSION_MAX_BYTES, type FusionGuide, type FusionStatus } from '@/shared/fusion';
 import type { PortraitFit } from '@/shared/types';
 
 type Images = Awaited<ReturnType<typeof loadPortrait>>;
-type Prepared = { key: string | null; frame: Blob; extended: boolean };
+type Prepared = { key: string | null; frame: Blob; hat: Blob; guide: FusionGuide; extended: boolean };
 type Result = { key: string | null; url: string; reused: boolean };
 
 export function usePortraitFusion(enabled: boolean, ownerSlug?: string) {
@@ -53,13 +53,17 @@ export function usePortraitFusion(enabled: boolean, ownerSlug?: string) {
     lock.current = true;
     setBusy('preparing'); setError('');
     try {
-      const { c, extended } = fusionFrame(images.avatar, images.skins[0], pose);
-      const frame = await toPng(c).finally(() => release(c));
-      const key = await compositionKey(frame);
+      const { c, hat: art, guide, extended } = fusionFrame(images.avatar, images.skins[0], pose);
+      const [frame, hat] = await Promise.all([
+        toPng(c).finally(() => release(c)),
+        toPng(art).finally(() => release(art)),
+      ]);
+      if (frame.size + hat.size > FUSION_MAX_BYTES) throw new Error('Image too large');
+      const key = await compositionKey(frame, hat, guide);
       const cached = key ? await recalled(key) : undefined;
       if (cached) await finish(cached, key, true);
       else if (alive.current) {
-        setPrepared({ key, frame, extended });
+        setPrepared({ key, frame, hat, guide, extended });
         setAttempt(n => n + 1);
       }
     } catch { setError('bad_image'); }
@@ -71,7 +75,7 @@ export function usePortraitFusion(enabled: boolean, ownerSlug?: string) {
     lock.current = true;
     setBusy('generating'); setError('');
     try {
-      const { image, remaining } = await submitFusion(prepared.frame, ownerSlug);
+      const { image, remaining } = await submitFusion(prepared, ownerSlug);
       if (prepared.key) void rememberFusion(prepared.key, image);
       await finish(image, prepared.key, false);
       setBalance({ ...balance, remaining });

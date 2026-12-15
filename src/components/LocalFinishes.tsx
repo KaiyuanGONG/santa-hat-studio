@@ -44,8 +44,8 @@ export default function LocalFinishes({ back }: { back(): void }) {
     setResults(items => items?.filter(item => item !== current));
   }
   return <div className={styles.album}>
-    <p>{zh ? '仅在这个浏览器暂存最近 7 天的 6 张。长按图片可保存，清理浏览器数据可能会丢失。'
-      : 'Up to six images from the last seven days in this browser. Hold to save. Clearing browser data may erase them.'}</p>
+    <p>{zh ? '本机最多暂存最近 7 天的 6 张融合图。喜欢的请长按或下载存进相册，清缓存会丢失。'
+      : 'Up to 6 blends from the past 7 days are cached in this browser. Save favorites to Photos — clearing browser data erases them.'}</p>
     {current ? <>
       {/* eslint-disable-next-line @next/next/no-img-element -- private, local, long-pressable photo */}
       <img src={inline?.key === current.key ? inline.url : current.url} alt={zh ? '本机融合图' : 'Saved blend'} className={styles.photo} />

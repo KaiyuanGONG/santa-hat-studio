@@ -5,10 +5,10 @@ test.use({ hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
 
 async function tryMyPhoto(page: Page) {
   await page.goto('/');
-  await page.getByLabel('用我的照片免费试戴').setInputFiles('public/examples/tabby.webp');
+  await page.getByLabel('传我的头像试戴').setInputFiles('public/examples/tabby.webp');
   await page.getByRole('button', { name: '就用这张' }).tap();
-  await page.getByRole('button', { name: '调整并免费保存' }).tap();
-  await expect(page.getByRole('dialog').getByRole('button', { name: /免费融合/ })).toBeEnabled();
+  await page.getByRole('button', { name: '微调并保存' }).tap();
+  await expect(page.getByRole('dialog').getByRole('button', { name: /AI 融合/ })).toBeEnabled();
 }
 
 test('try-on never posts the portrait, blending asks first, repeat visits use the local result', async ({ page }) => {
@@ -31,33 +31,35 @@ test('try-on never posts the portrait, blending asks first, repeat visits use th
   await tryMyPhoto(page);
   const room = page.getByRole('dialog');
   const button = (name: string | RegExp) => room.getByRole('button', { name });
-  await expect(button(/免费融合/)).toContainText('剩余 1 次');
+  await expect(button(/AI 融合/)).toContainText('剩 1 次');
   await button('针织相框').tap();
-  await expect(button(/免费融合/)).toHaveCount(0);
-  await expect(room.getByText('切换到「原图满版」', { exact: false })).toBeVisible();
+  await expect(button(/AI 融合/)).toHaveCount(0);
+  await expect(room.getByText('切到「原图满版」', { exact: false })).toBeVisible();
   await button('原图满版').tap();
   const brim = room.getByLabel('帽檐宽度');
   await brim.press('ArrowRight');
   const width = await brim.inputValue();
-  await button(/免费融合/).tap();
+  await button(/AI 融合/).tap();
   await expect(room.getByText(/OpenAI/)).toBeVisible();
   await button('先不融合').tap();
   await expect(brim).toHaveValue(width);
   await button('直接保存').tap();
   await expect(room.getByRole('img')).toBeVisible();
   await button('继续调整').tap();
-  await button(/免费融合/).tap();
+  await button(/AI 融合/).tap();
   await expect(room.getByText(/OpenAI/)).toBeVisible();
   expect(posts).toEqual([]);
 
   const ready = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/api/fusion'));
   await button('确认融合 · 用 1 次').evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
   const response = await ready;
-  expect(sentKeys).toEqual([['frame', 'scope']]);
+  expect(sentKeys).toEqual([['frame', 'guide', 'hat', 'scope']]);
   expect(response.status()).toBe(200);
   expect(response.headers()['x-fusion-remaining']).toBe('0');
-  await expect(room.getByText('融合还剩 0 次')).toBeVisible();
-  await button('看试戴图').tap();
+  await expect(room.getByText('AI 融合还剩 0 次')).toBeVisible();
+  await expect(button('保存融合图')).toBeVisible();
+  await button('对比试戴图').tap();
+  await expect(button('保存试戴图')).toBeVisible();
   await expect(room.getByRole('img', { name: '试戴图' })).toBeVisible();
   await button('看融合图').tap();
   await button('做张晒帽卡').tap();
@@ -67,11 +69,11 @@ test('try-on never posts the portrait, blending asks first, repeat visits use th
   await button('回到头像').tap();
   await button('继续调整').tap();
   await button(/查看成品/).tap();
-  await expect(room.getByText(/没用新次数/)).toBeVisible();
+  await expect(room.getByText(/不扣次数/)).toBeVisible();
   await button('继续调整').tap();
   await brim.press('ArrowUp');
   await button(/查看成品/).tap();
-  await expect(room.getByText(/朋友送来第一顶新帽/)).toBeVisible();
+  await expect(room.getByText(/收到朋友送的第一顶帽子/)).toBeVisible();
   await expect(button('确认融合 · 用 1 次')).toHaveCount(0);
   await button('先不融合').tap();
   await button('直接保存').tap();
@@ -95,11 +97,11 @@ test('one gift unlocks the browser bonus once, never a click or self-knit', asyn
 test('a failed blend does not spend the user credit or block a standard export @ai-down', async ({ page }) => {
   await tryMyPhoto(page);
   const room = page.getByRole('dialog');
-  await room.getByRole('button', { name: /免费融合/ }).tap();
+  await room.getByRole('button', { name: /AI 融合/ }).tap();
   await room.getByRole('button', { name: '确认融合 · 用 1 次' }).tap();
   await expect(room.getByRole('alert')).toBeVisible();
   await room.getByRole('button', { name: '先不融合' }).tap();
-  await expect(room.getByRole('button', { name: /免费融合/ })).toContainText('剩余 1 次');
+  await expect(room.getByRole('button', { name: /AI 融合/ })).toContainText('剩 1 次');
   await room.getByRole('button', { name: '直接保存' }).tap();
   await expect(room.getByRole('img')).toBeVisible();
   expect((await (await page.request.get('/api/fusion')).json()).remaining).toBe(1);
@@ -114,12 +116,14 @@ test('a missed detection invites one stroke, then changing hats and downloading 
   page.on('request', r => { if (!['GET', 'HEAD'].includes(r.method())) posts.push(new URL(r.url()).pathname); });
   await page.goto('/');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  await page.getByLabel('用我的照片免费试戴').setInputFiles('public/examples/anime.webp');
+  await page.getByLabel('传我的头像试戴').setInputFiles('public/examples/anime.webp');
   await button('就用这张').tap();
   const target = page.locator('[data-placing]');
   await expect(target).toBeVisible();
   await target.tap();
-  await expect(button('直接保存')).toBeDisabled();
+  await expect(button('直接保存')).toBeEnabled();
+  await expect(page.getByRole('button', { name: /AI 融合/ })).toBeEnabled();
+  await expect(button('一划戴正')).toHaveAttribute('aria-pressed', 'false');
   await button('关闭试戴间').tap();
   const rect = (await target.boundingBox())!;
   const session = await page.context().newCDPSession(page);
@@ -131,7 +135,7 @@ test('a missed detection invites one stroke, then changing hats and downloading 
   await expect(target).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('[data-hat-rail] [data-slot]').last().tap();
-  await button('调整并免费保存').tap();
+  await button('微调并保存').tap();
   const width = page.getByLabel('帽檐宽度');
   await expect(width).toHaveValue(/5[34]/);
   await expect(page.getByLabel('帽檐倾斜')).toHaveValue(/-1[23]/);
@@ -141,7 +145,7 @@ test('a missed detection invites one stroke, then changing hats and downloading 
   await button('直接保存').tap();
   expect((await download).suggestedFilename()).toBe('santa-hat.png');
   await button('关闭试戴间').tap();
-  await button('调整并免费保存').tap();
+  await button('微调并保存').tap();
   await expect(width).toHaveValue(adjusted);
   expect(posts).toEqual([]);
 });
@@ -149,13 +153,13 @@ test('a missed detection invites one stroke, then changing hats and downloading 
 test('the guide explains the odds, keeps private results after a reload and links out without referrers', async ({ page }) => {
   await tryMyPhoto(page);
   const button = (name: string | RegExp) => page.getByRole('button', { name });
-  await button(/免费融合/).tap();
+  await button(/AI 融合/).tap();
   await button('确认融合 · 用 1 次').tap();
   await expect(page.getByRole('img', { name: '融合图' })).toBeVisible();
   await page.reload();
   await button('看融合效果').tap();
   const guide = page.getByRole('dialog');
-  await expect(guide.getByText(/这个浏览器还可以免费融合 0 次/)).toBeVisible();
+  await expect(guide.getByText(/当前浏览器还剩 0 次免费 AI 融合/)).toBeVisible();
   for (const [name, url] of [['GitHub', 'https://github.com/KaiyuanGONG/santa-hat-studio'], ['NoReason', 'https://noreason.fun/']]) {
     const link = guide.getByRole('link', { name: new RegExp(name, 'i') });
     await expect(link).toHaveAttribute('href', url);
@@ -177,12 +181,12 @@ test.describe('WeChat WebView', () => {
   test('the original blend and a reopened one both support holding the picture to save', async ({ page }) => {
     await tryMyPhoto(page);
     const button = (name: string | RegExp) => page.getByRole('button', { name });
-    await button(/免费融合/).tap();
+    await button(/AI 融合/).tap();
     await button('确认融合 · 用 1 次').tap();
     const before = page.getByRole('img', { name: '融合图' });
     await expect(before).toHaveAttribute('src', /^data:image\/png;base64,/);
     const url = await before.getAttribute('src');
-    const tip = page.getByText('长按图片即可保存', { exact: true });
+    const tip = page.getByText('长按图片即可存进相册', { exact: true });
     await expect(tip).toBeVisible();
     await expect(button('保存头像')).toHaveCount(0);
     await button('做张晒帽卡').tap();

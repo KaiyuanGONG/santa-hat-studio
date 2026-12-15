@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { hex2rgb, hsl2hex } from '@/shared/color';
+import { FUSION_HAT_INSET, FUSION_HAT_SIZE, type FusionGuide } from '@/shared/fusion';
 import { patColor } from '@/shared/hats/kit';
 import type { HatShape } from '@/shared/types';
 import { env } from '../env';
@@ -74,6 +75,18 @@ async function make(source: Uint8Array | string, signal: AbortSignal, design?: H
 
 const maker: HatMaker = { name: 'mock', fromAvatar: make, fromWord: (word, signal, design) => make('word:' + word, signal, design) };
 
+// Approximate the brim for offline previews. The square viewport clips even
+// a large or tilted hat without cropping the underlying face.
+function mockOverlay(hat: Uint8Array, guide: FusionGuide): Buffer {
+  const { x, y, w, tilt } = guide;
+  const size = w * 1024 * FUSION_HAT_SIZE / (FUSION_HAT_SIZE - 2 * FUSION_HAT_INSET);
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024">
+    <image transform="translate(${x * 1024} ${y * 1024}) rotate(${tilt * 180 / Math.PI})"
+      x="${-size / 2}" y="${-size * .87}" width="${size}" height="${size}"
+      xlink:href="data:image/png;base64,${Buffer.from(hat).toString('base64')}"/>
+  </svg>`);
+}
+
 export function mockAI(): AI {
   return {
     analyzer: {
@@ -86,11 +99,13 @@ export function mockAI(): AI {
       },
     },
     makers: [maker],
-    async fuse(frame, signal) {
+    async fuse(frame, signal, reference) {
       await wait(env.mockDelayMs, signal);
       if (env.mockFail) throw new Error('mock fusion failed');
       // Deliberately local and recognizable in tests. No network and no source retention.
-      return sharp(frame).flatten({ background: '#e5cda9' }).modulate({ saturation: 0.86 }).png().toBuffer();
+      const picture = sharp(frame).flatten({ background: '#e5cda9' }).modulate({ saturation: 0.86 });
+      if (reference) picture.composite([{ input: mockOverlay(reference.hat, reference.guide) }]);
+      return picture.png().toBuffer();
     },
     async outpaint(canvas, _mask, signal) {
       await wait(env.mockDelayMs, signal);

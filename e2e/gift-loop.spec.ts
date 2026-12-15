@@ -25,7 +25,7 @@ async function openGallery(page: Page) {
 async function openGiftCard(page: Page, giver: string) {
   const gallery = await openGallery(page);
   await gallery.locator('.gal-cell', { has: page.getByText(giver, { exact: true }) }).locator('.gal-tile').click();
-  await expect(page.getByText('送的人：' + giver)).toBeVisible();
+  await expect(page.getByText('送帽人：' + giver)).toBeVisible();
 }
 
 const WORD_TIERS = ['N', 'R', 'SR'];
@@ -44,7 +44,7 @@ async function openWord(page: Page, word: string, failed = false): Promise<strin
   await knitWord(page, word);
   await expect(page.getByRole('dialog', { name: '给小满送一顶' })).toHaveCount(0);   // the sheet closed at once
   await expect(page.getByText(HEADLINE)).toBeVisible({ timeout: 20_000 });
-  if (failed) await expect(page.getByRole('status').getByText('AI 没织成，给你换了一顶普通款')).toBeVisible();   // the toast
+  if (failed) await expect(page.getByRole('status').getByText('AI 线团打结了，替你换上一顶经典款')).toBeVisible();   // the toast
   await expect(page.getByRole('group', { name: '帽子词条' })).toBeVisible();
   const tier = (await page.locator('.over .slot').getAttribute('data-tier'))!;
   await page.getByRole('button', { name: '去给 TA 戴上' }).click();
@@ -82,7 +82,7 @@ async function giveHatAndCheck(browser: Browser, request: Parameters<typeof crea
   await expect(picture).toBeVisible({ timeout: 15_000 });
   expect(await picture.evaluate(el => el.tagName)).toBe('IMG');
   expect(await picture.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
-  await expect(done.getByText('长按图片保存，也可以发给小满')).toBeVisible();
+  await expect(done.getByText('长按保存这张图，发给小满看看')).toBeVisible();
 
   const after = await (await request.get('/api/pages/' + owner.slug)).json();
   expect(after.giftCount).toBe(1);
@@ -99,6 +99,7 @@ async function giveHatAndCheck(browser: Browser, request: Parameters<typeof crea
   await waitForStage(ownerTab, s => s.fabric === 'ready' && s.stack === 1);
   const current = (await openGallery(ownerTab)).locator('.gal-cell.worn');
   await expect(current.locator('.gal-by')).toHaveText('阿柴');
+  await expect(current.locator('.gal-word')).toHaveText('暴富');
   await current.locator('.gal-tile').click();
   await expect(ownerTab.getByRole('group', { name: '帽子词条' })).toContainText('到账提醒');
   await expect(ownerTab.locator('.mat')).toContainText('暴富的决心');
@@ -120,20 +121,20 @@ test('a friend who already gave sees their hat and cannot give again', async ({ 
   await waitForStage(friend, onPad);
   await flingAndSign(friend, '阿柴');
   await friend.getByRole('button', { name: '关闭' }).click();
-  await expect(friend.getByRole('button', { name: '看我送的帽子' })).toBeVisible();
+  await expect(friend.getByRole('button', { name: '我送的帽' })).toBeVisible();
   await expect(friend.getByRole('button', { name: '送 TA 一顶' })).toHaveCount(0);
 
   await friend.reload();
   await waitForStage(friend, s => s.fabric === 'ready' && s.stack === 1);
   await expect(friend.getByRole('button', { name: '送 TA 一顶' })).toHaveCount(0);
-  // 「我也做头像」 is now the primary (snow) button; 「看我送的帽子」 is the small tag beside it.
-  await expect(friend.getByRole('link', { name: '我也做头像' })).toHaveClass(/(^|\s)btn snow(\s|$)/);
-  await expect(friend.getByRole('button', { name: '看我送的帽子' })).toHaveClass(/(^|\s)tagbtn(\s|$)/);
-  await expect(friend.getByRole('button', { name: '看我送的帽子' })).not.toHaveClass(/(^|\s)snow(\s|$)/);
-  await friend.getByRole('button', { name: '看我送的帽子' }).click();
-  await expect(friend.getByText('送的人：阿柴')).toBeVisible();
+  // 「我也做一个」 is now the primary (snow) button; 「我送的帽」 is the small tag beside it.
+  await expect(friend.getByRole('link', { name: '我也做一个' })).toHaveClass(/(^|\s)btn snow(\s|$)/);
+  await expect(friend.getByRole('button', { name: '我送的帽' })).toHaveClass(/(^|\s)tagbtn(\s|$)/);
+  await expect(friend.getByRole('button', { name: '我送的帽' })).not.toHaveClass(/(^|\s)snow(\s|$)/);
+  await friend.getByRole('button', { name: '我送的帽' }).click();
+  await expect(friend.getByText('送帽人：阿柴')).toBeVisible();
   await expect(friend.getByRole('button', { name: '举报这顶帽子' })).toHaveCount(0);
-  await friend.getByRole('button', { name: '放回去' }).click();
+  await friend.getByRole('button', { name: '收起' }).click();
 
   // The server says the same: making or sending again on this page is refused.
   const again = await friend.context().request.post('/api/hats', { multipart: { slug, type: 'preset', preset: 'shiba' } });
@@ -166,7 +167,7 @@ test('open another: the reveal card lets the hat go, the try stays spent, and a 
   await waitForStage(friend, s => s.fabric === 'ready');
   await knitWord(friend, '上岸');
   await expect(friend.getByText(HEADLINE)).toBeVisible({ timeout: 20_000 });
-  await friend.getByRole('button', { name: '换一顶（AI 还可试 2 次）' }).click();
+  await friend.getByRole('button', { name: '重织一顶（AI 还可试 2 次）' }).click();
   await expect(friend.getByRole('dialog', { name: '给小满送一顶' })).toBeVisible();
   await expect(friend.getByText('AI 还能试 2 次')).toBeVisible();
   await waitForStage(friend, s => !s.knitting && !s.fly);                   // the opened hat is gone from the pad
@@ -228,18 +229,18 @@ test('unknown page shows the not-found screen', async ({ page }) => {
 
 test('an owner creates a page from the home screen', async ({ page, request }) => {
   await page.goto('/');
-  await page.locator('input[type="file"]').setInputFiles('e2e/fixtures/avatar.png');
+  await page.locator('input[type="file"]').setInputFiles('docs/ai/av_cat.png');
   await page.getByRole('button', { name: '就用这张' }).click();
-  await page.getByRole('button', { name: '邀请朋友送帽子' }).click();
+  await page.getByRole('button', { name: '分享给朋友' }).click();
   await page.getByLabel('你的名字').fill('小满');
-  await page.getByRole('button', { name: '创建头像页，邀请朋友' }).click();
+  await page.getByRole('button', { name: '建好主页，去收帽子' }).click();
   await expect(page).toHaveURL(/\/p\/[^/]+$/);
   const slug = new URL(page.url()).pathname.split('/').pop()!;
   // The manage link is offered at once; once it is put away, the page wears the owner's own first hat.
   const keySheet = page.getByRole('dialog', { name: '存好你的管理链接' });
   await expect(keySheet).toBeVisible();
-  await keySheet.getByRole('button', { name: '已存好，去邀请朋友' }).click();
-  await page.getByRole('dialog', { name: '分享卡' }).getByRole('button', { name: '关闭' }).click();
+  await keySheet.getByRole('button', { name: '去分享给朋友' }).click();
+  await page.getByRole('dialog', { name: '邀请与分享卡' }).getByRole('button', { name: '关闭' }).click();
   await expect(keySheet).toHaveCount(0);
   await waitForStage(page, s => s.fabric === 'ready' && s.stack === 1);
   await expect(page.getByRole('button', { name: '分享给朋友' })).toBeVisible();
@@ -260,7 +261,7 @@ test('a blocked word is refused and the page recovers', async ({ browser, reques
   await friend.goto('/p/' + owner.slug);
   await waitForStage(friend, s => s.fabric === 'ready');
   await knitWord(friend, 'BLOCKME');
-  await expect(friend.getByText('这个织不了，换一个试试')).toBeVisible();
+  await expect(friend.getByText('这个内容织不了，换个词或换张图试试')).toBeVisible();
   await waitForStage(friend, s => s.flow === 'view' && !s.knitting);
   await friend.getByRole('button', { name: '送 TA 一顶' }).click();
   await expect(friend.getByText('AI 还能试 2 次')).toBeVisible();   // the refused word took a try
@@ -300,8 +301,12 @@ test('the owner takes a hat off their own page, and a reload shows it gone', asy
   await expect(owner.getByRole('button', { name: '举报这顶帽子' })).toHaveCount(0);
   await owner.getByRole('button', { name: '从展馆移除' }).click();
   await owner.getByRole('button', { name: '确认移除', exact: true }).click();
-  await expect(owner.getByText('帽子已从展馆移除')).toBeVisible();
+  await expect(owner.getByText('已从展馆移除')).toBeVisible();
   const gallery = owner.getByRole('dialog', { name: /展馆/ });
+  await expect(gallery.locator('.gal-cell.worn .gal-by')).toHaveText('自选款');
+  await gallery.getByRole('button', { name: '分享给朋友' }).click();
+  const share = owner.getByRole('dialog', { name: '邀请与分享卡' });
+  await share.getByRole('button', { name: '关闭' }).click();
   await expect(gallery.locator('.gal-cell.worn .gal-by')).toHaveText('自选款');
   await gallery.getByRole('button', { name: '关闭' }).click();
   await waitForStage(owner, s => !s.paused && s.stack === 1);
@@ -397,7 +402,7 @@ test('one owner-selected hat, optional side pins and the legacy stack persist in
   await change(cell('阿三').getByRole('button', { name: /^戴上/ }), { main: third, featured: [second, first], fit: null });
   await change(cell('阿一').getByRole('button', { name: '从旁边取下' }), { main: third, featured: [second], fit: null });
   const pinned = { main: third, featured: [first, second], fit: null };
-  await change(cell('阿一').getByRole('button', { name: '挂在旁边' }), pinned);
+  await change(cell('阿一').getByRole('button', { name: '挂到旁边' }), pinned);
   await close();
   await waitForStage(owner, s => !s.paused && s.stack === 1);
   await owner.reload();
@@ -416,7 +421,7 @@ test('one owner-selected hat, optional side pins and the legacy stack persist in
   const seen = await openGallery(visitor);
   await expect(seen.locator('.gal-cell')).toHaveCount(4);
   await expect(seen.locator('.gal-cell.worn .gal-by')).toHaveText('阿三');
-  await expect(seen.getByRole('button', { name: /^(戴上|暂时摘下|挂在旁边|从旁边取下)/ })).toHaveCount(0);
+  await expect(seen.getByRole('button', { name: /^(戴上|暂时摘下|挂到旁边|从旁边取下)/ })).toHaveCount(0);
   await expect(seen.locator('.gal-toggle, .gal-pin')).toHaveCount(0);
   expect((await visitor.request.post(path + '/display', { data: bare })).status()).toBe(403);
   expect((await read()).display).toEqual(pinned);
@@ -472,14 +477,14 @@ test('the owner can save the hatted avatar', async ({ browser, request, baseURL 
   const img = sheet.getByRole('img', { name: '小满 戴着帽子的头像' });
   await expect(img).toBeVisible({ timeout: 15_000 });
   expect(await img.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
-  await expect(sheet.getByText('长按图片即可保存')).toBeVisible();
-  const link = sheet.getByRole('link', { name: '下载图片' });
+  await expect(sheet.getByText('长按图片即可存进相册')).toBeVisible();
+  const link = sheet.getByRole('link', { name: '下载高清头像' });
   await expect(link).toHaveAttribute('download', 'santa-hat.png');
   expect(await link.getAttribute('href')).toMatch(/^blob:/);
   await expect.poll(() => saves).toEqual([slug]);                           // counted once, after the picture was there
 
-  const square = sheet.getByRole('button', { name: '正方形头像' });
-  const tall = sheet.getByRole('button', { name: '完整叠帽图' });
+  const square = sheet.getByRole('button', { name: '方形头像' });
+  const tall = sheet.getByRole('button', { name: '叠帽长图' });
   const dimensions = () => img.evaluate((el: HTMLImageElement) => el.complete && [el.naturalWidth, el.naturalHeight]);
   await expect(square).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(dimensions).toEqual([1024, 1024]);
@@ -524,9 +529,16 @@ test('the owner can save the hatted avatar', async ({ browser, request, baseURL 
   await square.click();
   await expect.poll(dimensions, { timeout: 15_000 }).toEqual([1024, 1024]);
   expect(await img.getAttribute('src') === first).toBe(true);
-  await expect(sheet.getByRole('link', { name: '下载图片' })).toHaveAttribute('href', /^blob:/);
+  await expect(sheet.getByRole('link', { name: '下载高清头像' })).toHaveAttribute('href', /^blob:/);
   await tall.click();
   await expect.poll(dimensions, { timeout: 15_000 }).toEqual([1024, 1024 + head]);
+  // Sharing the public page should leave the active preview and its object URL intact.
+  const download = await link.getAttribute('href');
+  await sheet.getByRole('button', { name: '分享给朋友' }).click();
+  const share = owner.getByRole('dialog', { name: '邀请与分享卡' });
+  await share.getByRole('button', { name: '关闭' }).click();
+  await expect(tall).toHaveAttribute('aria-pressed', 'true');
+  await expect(link).toHaveAttribute('href', download!);
   expect(saves).toEqual([slug]);                                           // still one count for this opening
 
   await sheet.getByRole('button', { name: '关闭' }).click();
@@ -596,7 +608,7 @@ test('a visitor reports a hat: thanks, and the hat stays on the page (only the o
   await expect(visitor.getByRole('button', { name: '从展馆移除' })).toHaveCount(0);
   await visitor.getByRole('button', { name: '举报这顶帽子' }).click();
   await visitor.getByRole('button', { name: '举报', exact: true }).click();
-  await expect(visitor.getByText('收到了，谢谢你告诉我们')).toBeVisible();
+  await expect(visitor.getByText('收到反馈，谢谢提醒')).toBeVisible();
   expect(await visitor.evaluate(() => window.__stage!().stack)).toBe(1);
   expect((await (await request.get('/api/pages/' + slug)).json()).giftCount).toBe(1);
 });

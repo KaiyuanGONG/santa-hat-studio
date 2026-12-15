@@ -48,7 +48,7 @@ test('side hats swap on drop, cancel outside, and keep the fitting after a reloa
   await expect(room.getByRole('button', { name: '针织相框' })).toHaveAttribute('aria-pressed', 'true');
   await expect(room.getByText('AI 补出头顶')).toHaveCount(0);
   await room.getByRole('button', { name: '直接保存' }).click();
-  const image = room.locator('img');
+  const image = page.getByRole('dialog', { name: '新头像做好了' }).locator('img');
   await expect(image).toBeVisible();
   expect(await image.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([1024, 1024]);
 });
@@ -97,8 +97,8 @@ test('an unavailable starter picture offers retry instead of exporting the wrong
   await page.getByRole('button', { name: '进入试戴间' }).click();
   const room = page.getByRole('dialog', { name: /试戴间/ });
   await expect(room.getByRole('alert')).toBeVisible();
-  await expect(room.getByRole('button', { name: '应用到预览' })).toBeDisabled();
+  await expect(room.getByRole('button', { name: '戴好了' })).toBeDisabled();
   await page.unroute('**/knits/night.webp');
   await room.getByRole('alert').getByRole('button').click();
-  await expect(room.getByRole('button', { name: '应用到预览' })).toBeEnabled();
+  await expect(room.getByRole('button', { name: '戴好了' })).toBeEnabled();
 });

@@ -6,7 +6,7 @@ import type { GiftRow, HatRow, PageRow } from './repo/types';
 /** The source hash of a copied hat: this prefix + the original's hash (`copy:word:…` or `copy:<picture hash>`). */
 export const COPY = 'copy:';
 // `wordcopy:` is the copy form of hats made before copies were shared across devices.
-const WORD_HASH = /^(?:copy:)?(?:knit:[a-z]+:[a-z]+:)?(?:word|wordcopy):([^]*)$/;
+const WORD_HASH = /^(?:copy:)?(?:knit:[a-z]+:[a-z]+:)?(?:word|word-v2|wordcopy):([^]*)$/;
 export const sourceWord = (hash: string) => WORD_HASH.exec(hash)?.[1];
 
 export function toPublicHat(h: HatRow): PublicHat {

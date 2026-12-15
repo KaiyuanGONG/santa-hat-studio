@@ -1,18 +1,20 @@
+import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { TRIES_PER_PAGE } from '@/shared/limits';
 import { changeHat, hangers, isStarter, mainGift, sampleTier } from '@/shared/display';
 import { PRESETS } from '@/shared/hats/kit';
 import { customDesign, SHAPES } from '@/shared/hats/custom';
-import { setAIForTests } from './ai';
+import { getAI, setAIForTests } from './ai';
 import { mockAI } from './ai/mock';
 import { resetEnvForTests } from './env';
 import { createGift } from './gifts';
 import { createPage, getPublicPage, setDisplay } from './pages';
 import { makeHat, type HatSource } from './hats';
+import { finishHat, hatKey } from './images';
 import { readJob } from './jobs';
 import { getRepo, resetMemoryRepo } from './repo';
-import { resetMemoryStorage } from './storage';
+import { getStorage, resetMemoryStorage } from './storage';
 import { attachPersonalHat, sewingBasket } from './personal';
 import { personalDevice, PERSONAL_SCOPE } from './personalScope';
 import { DAY_MS, triesUsed } from './limits';
@@ -100,6 +102,70 @@ test('same design reuses artwork across devices, changing the yarn changes the a
   expect(await getRepo().countEvents({ kind: 'gen', sinceMs: DAY_MS })).toBe(2);
 });
 
+test.each([
+  ['今天不上班', 'beanie', 'idea-leave', false],
+  ['草莓牛奶', 'beret', 'idea-milk', false],
+  ['橘猫开会', 'earflap', 'idea-orange', false],
+  ['Off duty', 'beanie', 'idea-leave', true],
+  ['Berries', 'beret', 'idea-milk', true],
+  ['Cat nap', 'earflap', 'idea-orange', true],
+] as const)('featured %s uses the exact finished sample and refunds the image reservation', async (word, shape, art, explicitCut) => {
+  const maker = vi.spyOn(getAI().makers[0], 'fromWord');
+  const config = options();
+  const hat = await knit({ ...config, source: { type: 'word', word }, personal: explicitCut ? { shape } : {} });
+  const expected = await finishHat(await readFile('public/knits/' + art + '.webp'), shape);
+  const key = hatKey(expected.webp);
+  const stored = await getStorage().get(key);
+  expect(hat).toMatchObject({ status: 'ready', word: word.toLowerCase(), spec: { shape } });
+  expect(hat.image).toEqual({ ...expected.image, url: '/img/' + key });
+  expect(stored?.contentType).toBe('image/webp');
+  expect(Buffer.from(expected.webp).equals(stored!.bytes)).toBe(true);
+  expect(maker).not.toHaveBeenCalled();
+  expect(await getRepo().getJob(config.jobId)).toMatchObject({ status: 'done', attempts: 0, costUsd: 0, provider: 'cache' });
+  expect(await getRepo().countEvents({ kind: 'gen_refund', deviceId: config.device, pageId: PERSONAL_SCOPE, sinceMs: DAY_MS })).toBe(1);
+  expect(await triesUsed(config.device, PERSONAL_SCOPE)).toBe(1);
+  expect(hat.rarity).toBe(rollRarity('word', 'word:' + word.toLowerCase(), config.device));
+});
+
+test('explicit yarn on the featured cut still goes to the maker with the chosen wool', async () => {
+  const maker = vi.spyOn(getAI().makers[0], 'fromWord');
+  const word = '今天不上班';
+  const hat = await knit({ ...options(), source: { type: 'word', word }, personal: { shape: 'beanie', yarn: 'pine' } });
+  expect(hat.status).toBe('ready');
+  expect(maker).toHaveBeenCalledWith(word, expect.any(AbortSignal), expect.objectContaining({
+    shape: 'beanie', body: '#146152', fixedYarn: true,
+  }));
+  expect(await getRepo().countEvents({ kind: 'gen_refund', sinceMs: DAY_MS })).toBe(0);
+});
+
+test('a restyled word skips its old green artwork but keeps the word, tier, quotas and new cache hits', async () => {
+  const maker = vi.spyOn(getAI().makers[0], 'fromWord');
+  const repo = getRepo(), word = '今天不上班';
+  const legacy = await repo.createHat({
+    kind: 'ai', source: 'word', sourceHash: 'knit:beret:auto:word:' + word, deviceId: 'legacy',
+    spec: { ...PRESETS.love, body: '#6A972B', pattern: 'plain' }, imageKey: 'h/old.webp',
+    image: { w: 1, h: 1, ax: 0, ay: 0, bw: 300 }, status: 'ready', rarity: 'R',
+  });
+  const request = (device: string) => knit({ ...options(), device, source: { type: 'word', word }, personal: { shape: 'beret' } });
+  const first = await request('a'), copy = await request('b');
+  expect(maker).toHaveBeenCalledTimes(1);
+  expect(maker).toHaveBeenCalledWith(word, expect.any(AbortSignal), expect.objectContaining({
+    shape: 'beret', body: '#233558', pattern: 'stars', fixedYarn: false,
+  }));
+  expect(first).toMatchObject({ word, status: 'ready', spec: { shape: 'beret', body: '#233558', pattern: 'stars' } });
+  expect(first.image?.url).toBeTruthy();
+  expect(first.image?.url).not.toBe('/img/h/old.webp');
+  expect(copy.image).toEqual(first.image);
+  expect(copy.word).toBe(word);
+  expect((await repo.getHat(copy.id))!.sourceHash).toBe('copy:knit:beret:auto:word-v2:' + word);
+  expect(await repo.getHat(legacy.id)).toEqual(legacy);
+  expect(await repo.countEvents({ kind: 'gen', sinceMs: DAY_MS })).toBe(1);
+  for (const [device, hat] of [['a', first], ['b', copy]] as const) {
+    expect(hat.rarity).toBe(rollRarity('word', 'word:' + word, device));
+    expect(await triesUsed(device, PERSONAL_SCOPE)).toBe(1);
+  }
+});
+
 test('a material photo is a personal source and not an upload to a public page', async () => {
   const hat = await knit({ ...options(), source: { type: 'avatar', bytes: photo }, personal: { shape: 'fisherman' } });
   expect(hat).toMatchObject({ source: 'avatar', spec: { shape: 'fisherman' }, status: 'ready' });
@@ -131,7 +197,8 @@ test('tries for a browser span all personal designs, roll over in 24 hours and n
 test('typed choices leave the original and legacy cache classifiers intact', () => {
   expect(customDesign(PRESETS.classic, {})).toBe(PRESETS.classic);
   for (const shape of SHAPES) expect(customDesign(PRESETS.night, { shape }).shape).toBe(shape);
-  for (const prefix of ['word:', 'wordcopy:', 'copy:word:', 'knit:beanie:auto:word:', 'copy:knit:auto:lake:word:']) {
+  for (const prefix of ['word:', 'wordcopy:', 'copy:word:', 'knit:beanie:auto:word:', 'copy:knit:auto:lake:word:',
+    'word-v2:', 'copy:word-v2:', 'knit:beret:auto:word-v2:', 'copy:knit:auto:lake:word-v2:']) {
     expect(sourceWord(prefix + 'a:bc')).toBe('a:bc');
   }
   expect(sourceWord('knit:beanie:pine:123abc')).toBeUndefined();

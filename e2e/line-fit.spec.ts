@@ -85,6 +85,6 @@ test.describe('compact English fitting room', () => {
     await expect(draw).toHaveAttribute('aria-pressed', 'false');
     await button('Knit frame').tap();
     await expect.poll(() => fingerprint(canvas)).toEqual(before);
-    await expect(button('Save as is')).toBeEnabled();
+    await expect(button('Save image')).toBeEnabled();
   });
 });

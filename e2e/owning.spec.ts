@@ -4,6 +4,7 @@ import { qrMatrix } from '../src/lib/qr';
 import { qrPanel } from '../src/lib/shareCard';
 
 const PHONE = { width: 390, height: 844 };
+const INVITATION = '用一个词形容我，给我织顶帽子。';
 
 /**
  * A fresh browser context (own cookies and storage: another browser) with the system share sheet and the clipboard
@@ -80,12 +81,12 @@ function recordRequests(page: Page): { url: string; body: string; referer: strin
 }
 
 async function createFromHome(page: Page, name: string): Promise<string> {
-  await page.locator('input[type="file"]').setInputFiles('e2e/fixtures/avatar.png');
+  await page.locator('input[type="file"]').setInputFiles('docs/ai/av_cat.png');
   await page.getByRole('button', { name: '就用这张' }).click();
-  await page.getByRole('button', { name: '邀请朋友送帽子' }).click();
-  await expect(page.getByRole('button', { name: '先写上你的名字' })).toBeEnabled();
+  await page.getByRole('button', { name: '分享给朋友' }).click();
+  await expect(page.getByRole('button', { name: '填个名字，开收帽子' })).toBeEnabled();
   await page.getByLabel('你的名字').fill(name);
-  await page.getByRole('button', { name: '创建头像页，邀请朋友' }).click();
+  await page.getByRole('button', { name: '建好主页，去收帽子' }).click();
   await expect(page).toHaveURL(/\/p\/[^/?#]+$/);
   return new URL(page.url()).pathname.split('/').pop()!;
 }
@@ -95,17 +96,17 @@ test('the manage link restores ownership in a new browser', async ({ browser, ba
   const owner = await freshBrowser(browser, baseURL);
   const sent = recordRequests(owner);
   await owner.goto('/');
-  await expect(owner.getByLabel('用我的照片免费试戴')).toBeEnabled();
-  await owner.locator('input[type="file"]').setInputFiles('e2e/fixtures/avatar.png');
+  await expect(owner.getByLabel('传我的头像试戴')).toBeEnabled();
+  await owner.locator('input[type="file"]').setInputFiles('docs/ai/av_cat.png');
   await owner.getByRole('button', { name: '就用这张' }).click();
-  await expect(owner.getByRole('button', { name: '调整并免费保存' })).toBeEnabled();
+  await expect(owner.getByRole('button', { name: '微调并保存' })).toBeEnabled();
   const slug = await createFromHome(owner, '小满');
 
   // The manage link is shown once, on arrival.
   const keySheet = owner.getByRole('dialog', { name: '存好你的管理链接' });
   await expect(keySheet).toBeVisible();
-  await expect(keySheet.getByText(/用这条链接找回你的头像页/)).toBeVisible();
-  await expect(keySheet.getByText(/请别转发/)).toBeVisible();
+  await expect(keySheet.getByText(/我的主页.*凭这条链接找回/)).toBeVisible();
+  await expect(keySheet.getByText(/请勿转发/)).toBeVisible();
   await expect(keySheet.getByRole('button', { name: '发给自己' })).toHaveCount(0);
   const link = await keySheet.getByRole('textbox', { name: '管理链接' }).inputValue();
   expect(link).toMatch(new RegExp(`^${baseURL}/p/${slug}#k=[A-Za-z0-9_-]{20,}$`));
@@ -113,10 +114,11 @@ test('the manage link restores ownership in a new browser', async ({ browser, ba
   expect(owner.url()).not.toContain('#');
   await keySheet.getByRole('button', { name: '复制管理链接' }).click();
   await expect.poll(() => copies(owner)).toEqual([link]);
+  await expect(keySheet.getByRole('status')).toContainText('先粘贴到自己的备忘录');
   expect(await shares(owner)).toEqual([]);
-  await keySheet.getByRole('button', { name: '已存好，去邀请朋友' }).click();
+  await keySheet.getByRole('button', { name: '去分享给朋友' }).click();
   await expect(keySheet).toHaveCount(0);
-  await expect(owner.getByRole('dialog', { name: '分享卡' })).toBeVisible();
+  await expect(owner.getByRole('dialog', { name: '邀请与分享卡' })).toBeVisible();
 
   // A reload does not show it again; the owner menu has it, and the share to friends is the plain URL.
   await owner.reload();
@@ -124,18 +126,23 @@ test('the manage link restores ownership in a new browser', async ({ browser, ba
   await expect(owner.getByRole('button', { name: '分享给朋友' })).toBeVisible();
   await expect(owner.getByRole('dialog', { name: '存好你的管理链接' })).toHaveCount(0);
   await owner.getByRole('button', { name: '分享给朋友' }).click();
-  const invite = owner.getByRole('dialog', { name: '分享卡' });
+  const invite = owner.getByRole('dialog', { name: '邀请与分享卡' });
   await expect(invite.getByRole('textbox', { name: '管理链接' })).toHaveCount(0);
-  await invite.getByRole('button', { name: '分享链接' }).click();
+  await expect(invite.getByText(INVITATION, { exact: true })).toBeVisible();
+  await invite.getByRole('button', { name: '复制邀请语和链接' }).click();
+  await expect.poll(() => copies(owner)).toEqual([`${INVITATION}\n${baseURL}/p/${slug}`]);
+  expect((await copies(owner))[0]).not.toContain(token);
+  await invite.getByRole('button', { name: '系统分享' }).click();
   await expect.poll(async () => (await shares(owner)).length).toBe(1);   // recorded afresh since the reload
   const friendShare = (await shares(owner))[0]!;
+  expect(friendShare.text).toBe(INVITATION);
   expect(friendShare.url).toBe(`${baseURL}/p/${slug}`);
   expect(JSON.stringify(friendShare)).not.toContain('#k=');
   expect(JSON.stringify(friendShare)).not.toContain(token);
   await invite.getByRole('button', { name: '关闭' }).click();
   await owner.getByRole('button', { name: '管理头像页' }).click();
   const menu = owner.getByRole('dialog', { name: '管理头像页' });
-  await expect(menu.getByRole('button', { name: '删除这个页面' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: '删除这个主页' })).toBeVisible();
   await menu.getByRole('button', { name: '复制管理链接' }).click();
   await expect(owner.getByRole('dialog', { name: '存好你的管理链接' }).getByRole('textbox', { name: '管理链接' })).toHaveValue(link);
   await owner.getByRole('button', { name: '存好了' }).click();
@@ -161,7 +168,7 @@ test('the manage link restores ownership in a new browser', async ({ browser, ba
   expect(await other.evaluate(s => localStorage.getItem('owner:' + s), slug)).toBe(token);
   for (const r of otherSent) { expect(r.url).not.toContain(token); expect(r.body).not.toContain(token); expect(r.referer).not.toContain(token); }
   await other.goto('/');
-  await expect(other.getByRole('link', { name: '回到我的头像' })).toHaveAttribute('href', `/p/${slug}`);
+  await expect(other.getByRole('link', { name: '我的主页' })).toHaveAttribute('href', `/p/${slug}`);
 
   // A wrong key: the visitor's view, a toast, the hash gone, nothing stored.
   const stranger = await freshBrowser(browser, baseURL);
@@ -172,6 +179,53 @@ test('the manage link restores ownership in a new browser', async ({ browser, ba
   await expect(stranger.getByRole('button', { name: '分享给朋友' })).toHaveCount(0);
   expect(stranger.url()).toBe(`${baseURL}/p/${slug}`);
   expect(await stranger.evaluate(s => localStorage.getItem('owner:' + s), slug)).toBeNull();
+});
+
+test('the home share shortcut opens the public page once, only for its owner', async ({ browser, request, baseURL }) => {
+  const { slug, ownerToken } = await createPageViaApi(request);
+  const plain = `${baseURL}/p/${slug}`;
+  const owner = await freshBrowser(browser, baseURL);
+  await owner.goto(plain + '#k=' + ownerToken);
+  await expect(owner.getByRole('button', { name: '分享给朋友', exact: true })).toBeVisible();
+  await owner.goto('/');
+  await expect(owner.getByRole('link', { name: '我的主页' })).toHaveAttribute('href', '/p/' + slug);
+  await owner.locator('input[type="file"]').setInputFiles('docs/ai/av_cat.png');
+  await owner.getByRole('button', { name: '就用这张' }).click();
+  await owner.getByRole('button', { name: '分享给朋友', exact: true }).click();
+  await expect(owner.getByText(/这次试戴不会自动公开/)).toBeVisible();
+  const shortcut = owner.getByRole('link', { name: '分享我的主页' });
+  await expect(shortcut).toHaveAttribute('href', `/p/${slug}#invite`);
+  await expect(shortcut).toHaveAttribute('target', '_blank');
+  await expect(shortcut).toHaveAttribute('rel', /\bnoopener\b/);
+  await expect(shortcut).toHaveAttribute('rel', /\bnoreferrer\b/);
+  const [tab] = await Promise.all([owner.context().waitForEvent('page'), shortcut.click()]);
+  const share = tab.getByRole('dialog', { name: '邀请与分享卡' });
+  await expect(share).toBeVisible();
+  await expect(tab).toHaveURL(plain);
+  await expect(tab.getByRole('textbox', { name: '管理链接' })).toHaveCount(0);
+  await share.getByRole('button', { name: '复制邀请语和链接' }).click();
+  await expect.poll(() => copies(tab)).toEqual([INVITATION + '\n' + plain]);
+  await share.getByRole('button', { name: '系统分享' }).click();
+  await expect.poll(() => shares(tab)).toEqual([expect.objectContaining({ url: plain, text: INVITATION })]);
+  expect(JSON.stringify(await shares(tab))).not.toContain(ownerToken);
+  await tab.reload();
+  await expect(tab.getByRole('button', { name: '分享给朋友', exact: true })).toBeEnabled();
+  await expect(share).toHaveCount(0);
+  await tab.close();
+
+  // Sharing the existing page must not publish the new photo or discard it.
+  await owner.getByRole('button', { name: '用这张头像新建主页' }).click();
+  await expect(owner.getByLabel('你的名字')).toBeVisible();
+  expect(await createFields(owner)).toBeUndefined();
+  await owner.context().close();
+
+  const visitor = await freshBrowser(browser, baseURL);
+  await visitor.goto(plain + '#invite');
+  await expect(visitor).toHaveURL(plain);
+  await expect(visitor.getByRole('button', { name: '送 TA 一顶' })).toBeEnabled();
+  await expect(visitor.getByRole('dialog', { name: '邀请与分享卡' })).toHaveCount(0);
+  await expect(visitor.getByRole('button', { name: '分享给朋友' })).toHaveCount(0);
+  await visitor.context().close();
 });
 
 test('a manage link pasted into a tab already on the page is handled; a wrong one never replaces the stored key', async ({ browser, request, baseURL }) => {
@@ -228,16 +282,16 @@ test('a check that cannot be answered is not a bad key: the key is kept for this
   expect(await tab.evaluate(s => localStorage.getItem('owner:' + s), slug)).toBe(ownerToken);
 });
 
-test('a first-time friend gets three short lines, once; the idle hint says the owner is waiting', async ({ browser, request, baseURL }) => {
+test('a first-time friend sees the one-word prompt and a one-time guide', async ({ browser, request, baseURL }) => {
   const { slug } = await createPageViaApi(request);
   const friend = await freshBrowser(browser, baseURL);
   await friend.goto('/p/' + slug);
   await waitForStage(friend, s => s.fabric === 'ready');
   const guide = friend.locator('.guide');
-  await expect(guide).toContainText('选现成的帽子，或用照片、文字织一顶');
-  await expect(guide).toContainText('向上滑动，或点「直接戴上」');
-  await expect(guide).toContainText('留个祝福，送出帽子');
-  await expect(friend.getByText('小满在等一顶圣诞帽')).toBeVisible();
+  await expect(guide).toContainText('挑个最像 TA 的词，织进帽子里');
+  await expect(guide).toContainText('往上一甩戴到头上（也能点直接戴上）');
+  await expect(guide).toContainText('留句话，送给 TA');
+  await expect(friend.getByText('哪个词最像小满？')).toBeVisible();
   await friend.getByRole('button', { name: '送 TA 一顶' }).click();           // the first real action dismisses it
   await expect(friend.getByRole('radiogroup', { name: '指定稀有度' })).toHaveCount(0);   // not the operator
   await friend.getByRole('button', { name: '关闭' }).click();
@@ -248,12 +302,25 @@ test('a first-time friend gets three short lines, once; the idle hint says the o
   await expect(guide).toHaveCount(0);
 });
 
+test('a friend sending a classic hat gets a note without a rarity label or referral code', async ({ browser, request, baseURL }) => {
+  const { slug } = await createPageViaApi(request);
+  const friend = await freshBrowser(browser, baseURL);
+  await friend.goto(`/p/${slug}?from=singlemessage`);
+  await friend.getByRole('button', { name: '送 TA 一顶' }).click();
+  await friend.getByRole('button', { name: /经典红帽/ }).click();
+  await friend.getByRole('button', { name: '直接戴上' }).click();
+  await friend.getByRole('button', { name: '送给小满' }).click();
+  await friend.getByRole('button', { name: '喊小满来看' }).click();
+  await expect.poll(() => copies(friend)).toEqual([`给你挑了顶帽子，看看像不像你？${baseURL}/p/${slug}`]);
+  await friend.context().close();
+});
+
 test('make my own carries the referrer', async ({ browser, request, baseURL }) => {
   const { slug } = await createPageViaApi(request);
   const friend = await freshBrowser(browser, baseURL);
   await friend.goto('/p/' + slug);
   await waitForStage(friend, s => s.fabric === 'ready');
-  await friend.getByRole('link', { name: '我也做头像' }).click();
+  await friend.getByRole('link', { name: '我也做一个' }).click();
   await expect(friend).toHaveURL(`${baseURL}/?from=${slug}`);
   const mine = await createFromHome(friend, '阿柴');
   expect(await createFields(friend)).toMatchObject({ name: '阿柴', ref: slug });
@@ -284,6 +351,7 @@ test('a visitor can open #admin directly on a friend’s public URL, without bec
 });
 
 test('the operator can force a tier and give to their own page', async ({ browser, baseURL }) => {
+  test.setTimeout(60_000);
   const op = await freshBrowser(browser, baseURL);
   const { slug, ownerToken } = await createPageViaApi(op.context().request, '站长');   // this browser's own page
   await op.goto(`/p/${slug}#k=${ownerToken}`);
@@ -329,6 +397,17 @@ test('the operator can force a tier and give to their own page', async ({ browse
   await op.getByLabel('留言（可留空）').fill('这句留言要完整显示在词条下面不要挤掉署名');
   await op.getByRole('button', { name: '送给站长' }).click();
   await expect(op.getByText('帽子已送给站长！')).toBeVisible();
+  await op.getByRole('button', { name: '喊站长来看' }).click();
+  await expect.poll(() => copies(op)).toEqual([`给你织了顶 UR 帽子，看看像不像你？${baseURL}/p/${slug}`]);
+
+  // Even an operator who owns this page is speaking as the giver on a gift poster.
+  await op.getByRole('button', { name: '生成晒帽海报' }).click();
+  const poster = op.getByRole('dialog', { name: '邀请与分享卡' });
+  await expect(poster.getByRole('button', { name: '复制主页链接' })).toBeVisible();
+  await expect(poster.getByRole('button', { name: '复制邀请语和链接' })).toHaveCount(0);
+  await expect(poster.getByRole('button', { name: '求送帽' })).toHaveCount(0);
+  await poster.getByRole('button', { name: '系统分享' }).click();
+  await expect.poll(() => shares(op)).toEqual([{ title: '站长的圣诞帽展馆', url: `${baseURL}/p/${slug}` }]);
 
   const after = await (await op.context().request.get('/api/pages/' + slug)).json();
   const gift = after.gifts.find((g: { self: boolean }) => !g.self);
@@ -357,8 +436,8 @@ test('the owner makes a share card', async ({ browser, baseURL }) => {
   const plain = `${baseURL}/p/${slug}`;
 
   await owner.getByRole('button', { name: '分享给朋友' }).click();
-  const sheet = owner.getByRole('dialog', { name: '分享卡' });
-  const picker = sheet.getByRole('group', { name: '选一个样式' });
+  const sheet = owner.getByRole('dialog', { name: '邀请与分享卡' });
+  const picker = sheet.getByRole('group', { name: '切换海报样式' });
   await expect(picker.getByRole('button')).toHaveCount(3);                       // the owner gets all three templates
   await expect(picker.getByRole('button', { name: '晒头像' })).toHaveAttribute('aria-pressed', 'true');   // a friend has given
   const img = sheet.getByRole('img', { name: '小满 的分享卡' });
@@ -366,9 +445,9 @@ test('the owner makes a share card', async ({ browser, baseURL }) => {
   const first = await img.getAttribute('src');
   expect(first).toMatch(/^data:image\/png;base64,/);
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && [el.naturalWidth, el.naturalHeight])).toEqual([1080, 1440]);
-  await expect(sheet.getByText('长按保存分享卡，朋友扫码就能送帽子')).toBeVisible();
-  await expect(sheet.getByRole('link', { name: '保存分享卡' })).toHaveAttribute('href', /^blob:/);
-  await expect(sheet.getByRole('link', { name: '保存分享卡' })).toHaveAttribute('download', 'santa-hat-card.png');
+  await expect(sheet.getByText('长按保存分享卡，朋友扫码就能给你送帽子')).toBeVisible();
+  await expect(sheet.getByRole('link', { name: '下载分享卡' })).toHaveAttribute('href', /^blob:/);
+  await expect(sheet.getByRole('link', { name: '下载分享卡' })).toHaveAttribute('download', 'santa-hat-card.png');
   await expect.poll(() => cards).toEqual([slug]);                               // one count, once the card is there
 
   // The QR code scans to the plain page URL: every module centre of the code matches qrMatrix(plain), and the quiet
@@ -392,33 +471,47 @@ test('the owner makes a share card', async ({ browser, baseURL }) => {
   expect(sampled.quietMin).toBeGreaterThan(200);
 
   // Another template: another picture, the same size.
-  await picker.getByRole('button', { name: '邀朋友送帽' }).click();
-  await expect(picker.getByRole('button', { name: '邀朋友送帽' })).toHaveAttribute('aria-pressed', 'true');
+  await picker.getByRole('button', { name: '求送帽' }).click();
+  await expect(picker.getByRole('button', { name: '求送帽' })).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => { const src = await img.getAttribute('src'); return !!src && src !== first && src.startsWith('data:image/png;base64,'); }, { timeout: 20_000 }).toBe(true);
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && [el.naturalWidth, el.naturalHeight])).toEqual([1080, 1440]);
 
-  // 「复制邀请链接」 copies the plain page URL, never the manage link.
-  await sheet.getByRole('button', { name: '复制邀请链接' }).click();
-  await expect.poll(() => copies(owner)).toEqual([plain]);                     // no query, no fragment
+  // The two copy actions differ only by the invitation line. Neither includes WeChat parameters or the manage link.
+  await sheet.getByRole('button', { name: '复制邀请语和链接' }).click();
+  const message = INVITATION + '\n' + plain;
+  await expect.poll(() => copies(owner)).toEqual([message]);
+  await expect(owner.getByText('邀请语和链接已复制')).toBeVisible();
+  await sheet.getByRole('button', { name: '只复制链接' }).click();
+  await expect.poll(() => copies(owner)).toEqual([message, plain]);
+  await expect(owner.getByText('主页链接已复制')).toBeVisible();
   expect((await copies(owner)).join()).not.toContain('?');
   expect((await copies(owner)).join()).not.toContain('#k=');
   expect((await copies(owner)).join()).not.toContain(ownerToken);
   expect(cards).toEqual([slug]);                                                // still one count for this opening
-  await expect.poll(() => sharesCounted).toEqual([slug]);                       // the copy went out: one share
+  await expect.poll(() => sharesCounted).toEqual([slug, slug]);
 
   // 「发给朋友」: the system share gets the plain URL and is counted; a cancelled share sheet is not.
-  await sheet.getByRole('button', { name: '分享链接' }).click();
-  await expect.poll(async () => (await shares(owner)).map(x => x.url)).toEqual([plain]);
-  await expect.poll(() => sharesCounted).toEqual([slug, slug]);
+  await sheet.getByRole('button', { name: '系统分享' }).click();
+  await expect.poll(async () => (await shares(owner)).map(({ text, url }) => ({ text, url }))).toEqual([{ text: INVITATION, url: plain }]);
+  await expect.poll(() => sharesCounted).toEqual([slug, slug, slug]);
   await owner.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {
     (window as unknown as { __cancelled: boolean }).__cancelled = true;
     throw new DOMException('cancelled', 'AbortError');
   } }));
-  await sheet.getByRole('button', { name: '分享链接' }).click();
+  await sheet.getByRole('button', { name: '系统分享' }).click();
   await owner.waitForFunction(() => (window as unknown as { __cancelled?: boolean }).__cancelled);
   await owner.evaluate(() => new Promise(r => setTimeout(r, 0)));   // the click's promise chain (microtasks only) has run
-  expect(await owner.evaluate(() => (window as unknown as { __tracks: string[] }).__tracks.filter(k => k === 'share'))).toHaveLength(2);
-  expect(sharesCounted).toEqual([slug, slug]);
+  expect(await owner.evaluate(() => (window as unknown as { __tracks: string[] }).__tracks.filter(k => k === 'share'))).toHaveLength(3);
+  expect(sharesCounted).toEqual([slug, slug, slug]);
+  expect(await copies(owner)).toEqual([message, plain]);
+
+  // A denied clipboard shows the same text for manual copy, without counting an outgoing share.
+  await owner.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));
+  await sheet.getByRole('button', { name: '复制邀请语和链接' }).click();
+  await expect(sheet.getByRole('textbox', { name: '复制邀请语和链接' })).toHaveValue(message);
+  await sheet.getByRole('button', { name: '只复制链接' }).click();
+  await expect(sheet.getByRole('textbox', { name: '主页链接' })).toHaveValue(plain);
+  expect(await owner.evaluate(() => (window as unknown as { __tracks: string[] }).__tracks.filter(k => k === 'share'))).toHaveLength(3);
 
   await sheet.getByRole('button', { name: '关闭' }).click();
   await expect(sheet).toHaveCount(0);
@@ -454,13 +547,14 @@ test('inside WeChat: a manage link is reloaded at the plain address once its key
   await owner.getByRole('button', { name: '保存头像' }).click();
   const save = owner.getByRole('dialog', { name: '保存头像' });
   await expect(save.getByRole('img', { name: '小满 戴着帽子的头像' })).toBeVisible({ timeout: 15_000 });
-  await expect(save.getByText('长按图片即可保存')).toBeVisible();
-  await expect(save.getByRole('link', { name: '下载图片' })).toHaveCount(0);
-  await save.getByRole('button', { name: '关闭' }).click();
-  await owner.getByRole('button', { name: '分享给朋友' }).click();
-  const share = owner.getByRole('dialog', { name: '分享卡' });
+  await expect(save.getByText('长按图片即可存进相册')).toBeVisible();
+  await expect(save.getByRole('link', { name: '下载高清头像' })).toHaveCount(0);
+  await save.getByRole('button', { name: '分享给朋友' }).click();
+  const share = owner.getByRole('dialog', { name: '邀请与分享卡' });
   await expect(share.getByRole('img', { name: '小满 的分享卡' })).toBeVisible({ timeout: 20_000 });
-  await expect(share.getByText('长按保存分享卡，朋友扫码就能送帽子')).toBeVisible();
-  await expect(share.getByRole('link', { name: '保存分享卡' })).toHaveCount(0);
+  await expect(share.getByText('长按保存分享卡，朋友扫码就能给你送帽子')).toBeVisible();
+  await expect(share.getByRole('link', { name: '下载分享卡' })).toHaveCount(0);
+  await share.getByRole('button', { name: '关闭' }).click();
+  await expect(save.getByText('长按图片即可存进相册')).toBeVisible();
   await context.close();
 });

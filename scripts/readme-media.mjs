@@ -135,10 +135,10 @@ async function screenshots(browser, locale) {
   const slug = await fixtures(browser, locale);
   const page = await phone(browser, locale);
   await still(page, 'hero' + suffix);
-  await page.getByLabel(en ? 'Try my photo for free' : '用我的照片免费试戴').setInputFiles('public/examples/tabby.webp');
+  await page.getByLabel(en ? 'Try with my photo' : '传我的头像试戴').setInputFiles('public/examples/tabby.webp');
   const tap = (zh, english) => page.getByRole('button', { name: en ? english : zh, exact: true }).tap();
-  await tap('就用这张', 'Use this');
-  await page.getByRole('button', { name: en ? 'Adjust & save for free' : '调整并免费保存' }).waitFor();
+  await tap('就用这张', 'Use photo');
+  await page.getByRole('button', { name: en ? 'Adjust & save' : '微调并保存' }).waitFor();
   await page.locator('[data-slot="2"]').tap();
   await wait(900);
   await page.getByRole('button', { name: en ? 'Open fitting room' : '进入试戴间', exact: true }).tap();
@@ -147,10 +147,9 @@ async function screenshots(browser, locale) {
   await still(page, 'fitting' + suffix);
   await page.goto('/');
   await page.locator('.home-title.on').waitFor();
-  await tap('给自己织', 'Knit my own');
+  await tap('定制专属帽子', 'Design a hat');
   await tap('橘猫开会', 'Cat nap');
   await tap('贝雷', 'Beret');
-  await tap('蔓越莓', 'Berry');
   await page.evaluate(() => document.fonts.ready);
   await wait(600);
   await still(page, 'knit' + suffix);

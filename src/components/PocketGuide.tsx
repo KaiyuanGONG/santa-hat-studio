@@ -22,38 +22,51 @@ export default function PocketGuide({ onClose, allowFusion }: { onClose(): void;
     readBalance(controller.signal).then(setBalance, () => undefined).finally(() => clearTimeout(timeout));
     return () => { clearTimeout(timeout); controller.abort(); };
   }, [allowFusion]);
+
+  const steps = zh ? [
+    ['1', '挑顶帽子', '上传头像，点两边的帽子换款。想自己织？写几个字，或给一张灵感图。'],
+    ['2', '调到刚刚好', '点头像进试戴间。拖动帽子，双指缩放、旋转，也可以沿额头划一下。'],
+    ['3', '存下头像', allowFusion
+      ? '喜欢就直接保存。也可以选 AI 融合，确认后才把裁好的头像、帽图和大致位置发给 OpenAI。'
+      : '直接保存不加水印，随时都能换一顶再存。'],
+  ] : [
+    ['1', 'Pick a hat', 'Add your photo and tap a hat to try it on. Or knit your own from words or a picture.'],
+    ['2', 'Adjust the fit', 'Tap the portrait. Drag, pinch or rotate the hat, or draw a line across the forehead.'],
+    ['3', 'Save your avatar', allowFusion
+      ? 'Save as is, or try AI blend. Only on confirmation will OpenAI receive the cropped portrait, hat and rough placement.'
+      : 'Save a clean avatar with no watermark. Try as many hats as you like.'],
+  ];
+
   return <Sheet open onClose={onClose} onBackdrop={onClose} closeLabel={zh ? '关闭玩法' : 'Close guide'}
-    title={saved ? (zh ? '本机成品' : 'Saved on this device') : (zh ? '给头像过个冬' : 'A winter hat for your avatar')} className={styles.sheet}>
+    title={saved ? (zh ? '本机成品' : 'Saved blends') : (zh ? '给头像过个冬' : 'Winter Hat Studio')} className={styles.sheet}>
     {saved ? <LocalFinishes back={() => setSaved(false)} /> : <>
       {allowFusion && <BlendExamples />}
-      <section>
-        <h3>{zh ? '先挑顶顺眼的' : 'Try a hat'}</h3>
-        <p>{zh ? '点一下或拖动帽子就能换款。选好照片，沿额头划一下定帽檐，点头像还能调整大小和角度。'
-          : 'Tap a hat or drag it onto the portrait. Draw across your forehead to place the brim, then tap your photo to fine-tune the fit.'}</p>
-      </section>
-      <section>
-        <h3>{zh ? '直接保存，想换几次都行' : 'Save as often as you like'}</h3>
-        <p>{zh ? '试戴和直接保存都在本机完成。可以单独做张晒帽卡，平常用的头像不会带上标签或二维码。'
-          : 'Try on and save on this device. Your avatar stays clean. Make a separate hat card for the tag and QR code.'}</p>
-        {allowFusion && <>
-          <p>{zh ? '想让毛线融进原图的画风？先调好大小和位置，再选「免费融合」。只有确认后，才会把戴帽预览图发给 OpenAI。'
-            : 'Want matching light and texture? Adjust the hat first. Free AI blend sends a hatted preview to OpenAI only after confirmation.'}</p>
-          {balance?.enabled && <strong>{zh ? '这个浏览器还可以免费融合 ' + balance.remaining + ' 次。' : 'Free blends left in this browser · ' + balance.remaining + '.'}
-            {!!balance.bonus && !balance.earned && (zh ? '第一位朋友送来帽子，再得 ' + balance.bonus + ' 次。'
-              : ' The first hat from a friend adds ' + balance.bonus + ' more.')}</strong>}
-        </>}
-        <button className={styles.history} type="button" onClick={() => setSaved(true)}>{zh ? '查看本机融合成品' : 'My saved blends'} ›</button>
-      </section>
-      <section>
-        <h3>{zh ? '猜猜朋友会织什么？' : 'What will a friend knit?'}</h3>
-        <p>{zh ? '给自己织一顶，或者发邀请让朋友来织。图片和文字都能出稀有款。收到的帽子会进展馆，喜欢哪顶就换上。'
-          : 'Knit your own or invite friends to send new styles. Pictures and words can both turn up rare hats. Wear gifts again from your gallery.'}</p>
-        <div className={styles.odds}>
-          <div><b>{zh ? '图片' : 'Photo'}</b> {oddsLine('avatar')}</div>
-          <div><b>{zh ? '文字' : 'Text'}</b> {oddsLine('word')}</div>
-        </div>
-        <small>{zh ? '同一浏览器用相同内容再织，稀有度不变。标着「试戴」的是展示款。' : 'Same input in the same browser keeps the same rarity. Demo tags are examples.'}</small>
-      </section>
+      <ol className={styles.steps}>
+        {steps.map(([num, title, desc]) => (
+          <li key={num}>
+            <span className={styles.num} aria-hidden="true">{num}</span>
+            <div><b>{title}</b><p>{desc}</p></div>
+          </li>
+        ))}
+      </ol>
+      <p className={styles.ask}>{zh ? '存好以后，问问朋友「用一个词形容我，你会织顶什么帽子？」' : 'Then ask a friend to describe you in one word and knit it into a hat.'}</p>
+      {allowFusion && balance?.enabled && (
+        <strong className={styles.quota}>
+          {zh ? `当前浏览器还剩 ${balance.remaining} 次免费 AI 融合。` : `Free AI blends left in this browser: ${balance.remaining}.`}
+          {!!balance.bonus && !balance.earned && (zh ? `收到朋友送的第一顶帽子，再加 ${balance.bonus} 次。`
+            : ` First hat from a friend unlocks +${balance.bonus} more.`)}
+        </strong>
+      )}
+      <div className={styles.odds}>
+        <div><b>{zh ? '照片织帽' : 'Photo'}</b> {oddsLine('avatar')}</div>
+        <div><b>{zh ? '写词织帽' : 'Word'}</b> {oddsLine('word')}</div>
+      </div>
+      {allowFusion && <div className={styles.footerRow}>
+        <button className={styles.history} type="button" onClick={() => setSaved(true)}>
+          {zh ? '查看本机融合成品' : 'My saved blends'} <span aria-hidden="true">›</span>
+        </button>
+        <small>{zh ? '同内容稀有度固定 · 头像本身不带水印二维码' : 'Clean avatar exports · Separate QR share cards'}</small>
+      </div>}
       <StudioLinks />
       <small className={styles.byline}>Created by Kyberagerie.</small>
     </>}

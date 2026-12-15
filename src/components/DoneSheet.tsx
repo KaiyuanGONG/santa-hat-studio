@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useT } from '@/components/I18n';
+import { useLocale, useT } from '@/components/I18n';
 import { AvatarPicture, useAvatarPictures, type StageBox } from '@/components/SaveSheet';
 import Sheet from '@/components/Sheet';
 import type { Anchor, PortraitFit, PublicHat } from '@/shared/types';
@@ -40,7 +40,7 @@ export interface DoneSheetProps {
  * another". The card was already shown at the reveal (spec-2 §4).
  */
 export default function DoneSheet({ open, name, message, avatarUrl, anchor, hats, fit = null, onAgain, canGiveAgain, onTell, onShareCard, onWarmShareCard, mineHref, onMine }: DoneSheetProps) {
-  const t = useT();
+  const t = useT(), zh = useLocale() === 'zh-CN';
   const { pictures, retry } = useAvatarPictures({ enabled: open, avatarUrl, anchor, hats: hats.slice(-1), fit, shape: 'square' });
 
   return (
@@ -52,7 +52,7 @@ export default function DoneSheet({ open, name, message, avatarUrl, anchor, hats
         <button type="button" className="btn small" onClick={onTell}>{t('done.tell', { name })}</button>
         <Link className="btn small plain" href={mineHref} onClick={onMine}>{t('done.mine')}</Link>
       </div>
-      <button type="button" className="linkbtn" onClick={onShareCard} onPointerEnter={onWarmShareCard} onFocus={onWarmShareCard}>{t('shareCard.title')}</button>
+      <button type="button" className="linkbtn" onClick={onShareCard} onPointerEnter={onWarmShareCard} onFocus={onWarmShareCard}>{zh ? '生成晒帽海报' : 'Make gift poster'}</button>
       {canGiveAgain && <button type="button" className="linkbtn" onClick={onAgain}>{t('done.again')}</button>}
     </Sheet>
   );

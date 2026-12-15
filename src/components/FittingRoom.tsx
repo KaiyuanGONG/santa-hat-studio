@@ -22,7 +22,6 @@ export interface FittingRoomProps {
   onClose(): void;
   onApply(fit: PortraitFit): Promise<void>;
   preview?: boolean;
-  startDrawing?: boolean;
   initialFit?: PortraitFit;
   /** Only the private home preview keeps a just-exported position on close. */
   onKeepPreview?(fit: PortraitFit): void;
@@ -35,44 +34,46 @@ export interface FittingRoomProps {
 
 const labels = {
   'zh-CN': {
-    ai: '免费融合', check: '重查次数', left: (n: number) => '剩余 ' + n + ' 次',
-    heading: '按这个位置融合？', confirm: '确认融合 · 用 1 次', decline: '先不融合', preparing: '查看本机成品…',
-    mixing: '正在贴合帽檐和光影…', effect: '让帽子的光影和画风融入原头像', summary: 'AI 可让帽子贴合原图画风，也可以直接保存。',
-    frame: '切换到「原图满版」可免费融合，针织相框可直接保存。',
-    position: '先调好位置和大小，再按需融合。双指可缩放、旋转。',
-    consent: '确认后把戴帽预览图发给 OpenAI。AI 会参考位置和大小，脸部细节可能变化。成品只在本机暂存，头像页保持原样。',
-    extend: '帽顶超出了画面，融合时会尝试补出周围的背景。', empty: '融合次数用完啦，试戴图仍可直接保存。',
-    example: '看看融合示例', album: '本机成品', review: '查看成品', wait: '请停留在这里，完成后可以和试戴图对比。', publish: '戴到头像页',
-    publishNote: '戴到头像页后，朋友能看到这顶帽子和制帽词。', fallback: '这次是基础针织款，没有抽取稀有度。',
-    title: '试戴间', close: '关闭试戴间', style: '头像样式', patch: '针织相框', photo: '原图满版',
+    outcome: '直接保存试戴图，或让 AI 顺着头型和画风重画帽子。',
+    ai: 'AI 融合', check: '重查次数', left: (n: number) => '剩 ' + n + ' 次',
+    heading: '让 AI 帮你戴得更自然？', confirm: '确认融合 · 用 1 次', decline: '先不融合', preparing: '检查本机记录…',
+    mixing: '正在按你的画风重绘…', effect: '大致戴好就行，AI 会按头型微调',
+    frame: '切到「原图满版」可用 AI 融合，针织相框支持直接存图。',
+    position: '拖到额头，双指缩放或旋转',
+    consent: '确认后，裁好的头像、帽图和大致位置会发给 OpenAI。AI 会调整帽型和角度，五官或毛发也可能略变。成品暂存在本机，不替换公开头像。',
+    extend: '帽顶超出了画框。为保留特写，融合后可能仍有部分帽顶在画面外。', empty: 'AI 融合次数用完啦，试戴图仍可随时保存。',
+    example: '看融合对比示例', album: '本机成品', review: '查看成品', wait: '稍等片刻，完成后可与试戴图一键对比。', publish: '戴到头像页',
+    publishNote: '戴到头像页后，朋友也能看到这顶帽子和制帽词。', fallback: '这次用基础针织保底，未抽取稀有度。',
+    title: '试戴间', doneTitle: '新头像做好了', cardTitle: '晒帽卡', close: '关闭试戴间', style: '头像样式', patch: '针织相框', photo: '原图满版',
     editing: '调整对象', hat: '调帽子', image: '调照片', reset: '复位',
-    moveHat: '拖动帽子，双指缩放、旋转', moveImage: '放大后拖动照片，也可以双指缩放',
+    moveHat: '拖动帽子，双指可缩放或旋转', moveImage: '双指缩放照片，放大后可拖动取景',
     width: '帽檐宽度', tilt: '帽檐倾斜', zoom: '放大照片',
-    square: '方形预览', round: '圆形预览', chat: '聊天头像', keyboard: '也可以用方向键移动',
-    apply: '更新头像页', preview: '应用到预览', saving: '保存中…', failed: '这次没保存成功，调整还在，可以再试一次。',
+    square: '方形预览', round: '圆形预览', chat: '小头像预览', keyboard: '也可用方向键微调',
+    apply: '更新头像页', preview: '戴好了', again: '再试一顶', saving: '保存中…', failed: '没保存成功，刚才的调整还在，再试一次吧。',
     download: '直接保存', edit: '继续调整', downloadError: '图片生成失败，请重试。',
-    expand: 'AI 补出头顶', expanding: '正在扩图…', expanded: '扩图只供本次下载，不会替换原照。',
-    expandError: '没能补出头顶，可以继续调整原图。', original: '回到原图',
+    expand: 'AI 补出头顶', expanding: '正在扩图…', expanded: '扩图仅供本次下载，不会替换原图。',
+    expandError: '没能补出头顶，可以继续微调原图。', original: '回到原图',
   },
   en: {
-    ai: 'Free AI blend', check: 'Retry balance', left: (n: number) => n + ' left',
-    heading: 'Blend in this position?', confirm: 'Use 1 blend', decline: 'Not now', preparing: 'Checking this device…',
-    mixing: 'Blending the light and brim…', effect: 'Match light and texture', summary: 'Blend to match your photo, or simply save it.',
-    frame: 'Switch to Full photo for a free AI blend, or save this frame as it is.',
-    position: 'Set the brim first. Pinch to resize or twist to rotate.',
-    consent: 'Confirm to send the hatted preview to OpenAI. AI uses this position and size as a guide. Facial details may change. The result is cached on this device only. Your page stays as it is.',
-    extend: 'The crown is cropped. AI will try extending the background.', empty: 'No blends left. You can still save the try-on for free.',
-    example: 'See examples', album: 'My blends', review: 'Past blend', wait: 'Keep this open. You can compare the result with your try-on.', publish: 'Wear on page',
-    publishNote: 'Putting this on your page also shows the hat and any design words to friends.', fallback: 'This is a basic knit. No rarity was drawn.',
-    title: 'Fitting room', close: 'Close fitting room', style: 'Portrait style', patch: 'Knit frame', photo: 'Full photo',
+    outcome: 'Save as is, or let AI redraw the hat to fit your portrait.',
+    ai: 'AI blend', check: 'Retry balance', left: (n: number) => n + ' left',
+    heading: 'Let AI refine the fit?', confirm: 'Blend · Use 1 credit', decline: 'Back to edit', preparing: 'Checking saved blends…',
+    mixing: 'Matching your style…', effect: 'Set a rough fit. AI adjusts the rest.',
+    frame: 'Switch to Full photo for AI blend, or save this knit frame directly.',
+    position: 'Drag to move, or pinch & twist to fine-tune.',
+    consent: 'Confirm to send the cropped portrait, hat and rough placement to OpenAI. AI adjusts the shape and angle. Faces or fur may change slightly. Saved on this device only. Your public avatar stays as is.',
+    extend: 'The hat extends past the frame. The tip may stay cropped to keep your close-up.', empty: 'Out of AI blends - you can still save your try-on anytime.',
+    example: 'See before & after', album: 'Saved blends', review: 'Past blend', wait: "Keep this open - you can compare before & after once it's done.", publish: 'Wear on page',
+    publishNote: 'Wearing this on your page shares the hat and prompt word with friends.', fallback: 'Fell back to a classic knit - no rarity tier rolled.',
+    title: 'Fitting room', doneTitle: 'Your new avatar', cardTitle: 'Hat card', close: 'Close fitting room', style: 'Portrait style', patch: 'Knit frame', photo: 'Full photo',
     editing: 'Edit layer', hat: 'Hat', image: 'Photo', reset: 'Reset',
-    moveHat: 'Drag to move. Pinch or twist with two fingers.', moveImage: 'Pinch to zoom in, then drag to move.',
-    width: 'Brim width', tilt: 'Angle', zoom: 'Zoom',
-    square: 'Square view', round: 'Circle preview', chat: 'Chat size', keyboard: 'Or use arrow keys to move',
-    apply: 'Update page', preview: 'Use in preview', saving: 'Saving…', failed: 'Couldn’t save. Your adjustments are still here. Try again.',
-    download: 'Save as is', edit: 'Keep editing', downloadError: 'Couldn’t create the picture. Please try again.',
-    expand: 'Extend with AI', expanding: 'Extending…', expanded: 'Download only. The original photo stays on your page.',
-    expandError: 'Couldn’t extend the photo. You can still edit the original.', original: 'Back to original',
+    moveHat: 'Drag to move · Pinch or twist with two fingers', moveImage: 'Pinch to zoom in, then drag to frame',
+    width: 'Brim width', tilt: 'Tilt', zoom: 'Zoom',
+    square: 'Square view', round: 'Circle crop', chat: 'Chat size', keyboard: 'Or nudge with arrow keys',
+    apply: 'Update page', preview: 'Looks good', again: 'Try another hat', saving: 'Saving…', failed: "Couldn't save - your adjustments are intact, try again.",
+    download: 'Save image', edit: 'Keep editing', downloadError: "Couldn't render image - please try again.",
+    expand: 'Extend top with AI', expanding: 'Extending…', expanded: 'Download only - your page keeps the original photo.',
+    expandError: "Couldn't extend the top - you can still adjust the original.", original: 'Back to original',
   },
 };
 
@@ -81,9 +82,9 @@ type FitSetter = (next: (previous: PortraitFit) => PortraitFit) => void;
 type Stroke = { start: Point; end: Point };
 type LineMode = null | 'ready' | 'short' | Stroke;
 
-function useGesture(layer: Layer, update: FitSetter, enabled: boolean, startDrawing: boolean, finishLine: (a: Point, b: Point) => boolean) {
+function useGesture(layer: Layer, update: FitSetter, enabled: boolean, finishLine: (a: Point, b: Point) => boolean) {
   const pointers = useRef(new Map<number, Point>());
-  const [line, setLine] = useState<LineMode>(startDrawing ? 'ready' : null);
+  const [line, setLine] = useState<LineMode>(null);
   function changeLine(next: LineMode = null) {
     pointers.current.clear();
     setLine(next);
@@ -149,9 +150,10 @@ function BrimGuide({ stroke, valid }: { stroke: Stroke; valid: boolean }) {
   );
 }
 
-export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onApply, preview, onExpand, initialFit, ownerSlug, allowFusion, onInvite, onKeepPreview, publish, startDrawing }: FittingRoomProps) {
+export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onApply, preview, onExpand, initialFit, ownerSlug, allowFusion, onInvite, onKeepPreview, publish }: FittingRoomProps) {
   const t = useT(), copy = labels[useLocale()];
   const [pose, setPose] = useState(() => fit ? normalizeFit(fit) : defaultFit(anchor));
+  const initialPose = useRef(pose);
   const drafts = useRef<Partial<Record<PortraitFit['mode'], PortraitFit>>>({});
   const [layer, setLayer] = useState<Layer>('hat');
   const [round, setRound] = useState(false);
@@ -169,6 +171,7 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
   const displayTier = !isStarter(gift) || sampleTier(gift);
   const [history, setHistory] = useState(false);
   const [examples, setExamples] = useState(false);
+  const [postcardView, setPostcardView] = useState(false);
   const [unblended, setUnblended] = useState('');
   // Page refreshes can replace the gift object without changing either of its images.
   const hat = JSON.stringify({ spec: gift.hat.spec, image: gift.hat.image });
@@ -176,7 +179,7 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
   const images = loaded?.url === url && loaded.hat === hat && loaded.attempt === attempt ? loaded.images : undefined;
   const main = useRef<HTMLCanvasElement>(null), small = useRef<HTMLCanvasElement>(null), mini = useRef<HTMLCanvasElement>(null);
   // Keep the committed pose and both style drafts intact until a valid pointer-up.
-  const { gestures, line, changeLine } = useGesture(layer, setPose, !!images && !locked && !showing && !confirming, !!startDrawing, (a, b) => {
+  const { gestures, line, changeLine } = useGesture(layer, setPose, !!images && !locked && !showing && !confirming, (a, b) => {
     const next = lineFit(pose, a, b);
     if (!next) return false;
     setPose(next);
@@ -282,7 +285,7 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
   }
   const exit = () => {
     if (locked) return;
-    if (showing && !expanded) onKeepPreview?.(pose);
+    if (!expanded && (showing || pose !== initialPose.current)) onKeepPreview?.(pose);
     onClose();
   };
   const invite = onInvite ? () => onInvite(pose) : undefined;
@@ -290,16 +293,18 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
   const size = Math.round(100 * (hatLayer ? visible.w : visible.zoom)), angle = Math.round(visible.tilt * 180 / Math.PI);
   const applyButton = !expanded && (
     <button type="button" className="btn small plain" disabled={locked || !images || drawing}
-      onClick={apply}>{pending === 'apply' ? copy.saving : publish ? copy.publish : preview ? copy.preview : copy.apply}</button>
+      onClick={apply}>{pending === 'apply' ? copy.saving : publish ? copy.publish : preview ? (showing ? copy.again : copy.preview) : copy.apply}</button>
   );
   const status = fusion.balance;
   const blendError = fusion.error && (t(('error.' + fusion.error) as MessageKey) ?? t('error.internal'));
+  const sheetTitle = history ? copy.album : confirming ? (status?.remaining === 0 ? copy.review : copy.heading) : showing ? (postcardView ? copy.cardTitle : copy.doneTitle) : copy.title;
   return (
-    <Sheet open title={history ? copy.album : confirming ? copy.heading : copy.title} closeLabel={copy.close} className={styles.room} onClose={exit} onBackdrop={exit}>
+    <Sheet open title={sheetTitle} closeLabel={copy.close} className={styles.room} onClose={exit} onBackdrop={exit}>
       {history && <LocalFinishes back={() => setHistory(false)} />}
       {showing && <PortraitFinish image={fusion.result?.url ?? saved} gift={gift} balance={status}
         original={fusion.result ? unblended : undefined} reused={fusion.result?.reused} ownerSlug={ownerSlug}
-        onEdit={() => { fusion.edit(); setSaved(''); }} onInvite={invite}
+        onPostcardChange={setPostcardView}
+        onEdit={() => { setPostcardView(false); fusion.edit(); setSaved(''); }} onInvite={invite}
         onForget={fusion.result?.key ? fusion.forget : undefined} apply={applyButton} publishNote={publish ? copy.publishNote : undefined} error={error} />}
       <div className={styles.body} data-confirming={confirming || undefined} hidden={showing || history}>
         {!showing && !confirming && (
@@ -310,7 +315,7 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
               <circle cx="4" cy="12" r="3" fill="white" />
               <circle cx="21" cy="4" r="3" fill="white" />
             </svg>
-            {t(drawing ? startDrawing ? 'fit.manual' : 'fit.lineCancel' : 'fit.line')}
+            {t(drawing ? 'fit.lineCancel' : 'fit.line')}
           </button>
         )}
         {!showing && !confirming && (
@@ -352,10 +357,7 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
             <canvas ref={small} width={96} height={96} aria-hidden="true" />
             <canvas ref={mini} width={64} height={64} aria-hidden="true" />
             <span>{copy.chat}<br />48 / 32 px</span>
-            {canBlend && <button type="button" className={styles.blend} disabled={locked || !images || drawing || status === undefined} onClick={prepareBlend}>
-              <span>✦ {status?.remaining === 0 ? copy.review : copy.ai}</span>
-              <small>{status ? copy.left(status.remaining) : status === null ? copy.check : '…'}</small>
-            </button>}
+            {canBlend && (preview ? (status?.remaining !== 0 && <p className={styles.choice}>{copy.outcome}</p>) : applyButton)}
             {!canBlend && onExpand && !expanded && (
               <button type="button" className={styles.link} disabled={!!pending} onClick={expand}>
                 {pending === 'expand' ? copy.expanding : copy.expand}
@@ -395,7 +397,7 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
           {fusion.busy === 'generating' ? <div role="status" className={styles.processing}>
             <strong>{copy.mixing}</strong><p>{copy.wait}</p>
           </div> : <>
-            <strong>{copy.effect} <span className={styles.balance}>· {status ? copy.left(status.remaining) : '…'}</span></strong>
+            {status?.remaining !== 0 && <strong>{copy.effect} <span className={styles.balance}>· {status ? copy.left(status.remaining) : '…'}</span></strong>}
             {status?.remaining === 0 ? <p>{copy.empty} <InviteHint balance={status} /></p> : <>
               <p>{copy.consent}</p>
               {fusion.prepared?.extended && <p>{copy.extend}</p>}
@@ -409,12 +411,12 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
               <button type="button" className="btn small plain" onClick={() => { fusion.edit(); setExamples(false); }}>{copy.decline}</button>
               {!status ? <button type="button" className="btn small" onClick={fusion.retryBalance}>{copy.check}</button>
                 : status.remaining === 0 && invite ? <button type="button" className="btn small" onClick={invite}>{t('home.invite')}</button>
-                : <button type="button" className="btn small" disabled={!status.remaining || locked} onClick={fusion.confirm}>{copy.confirm}</button>}
+                : status.remaining > 0 && <button type="button" className="btn small" disabled={locked} onClick={fusion.confirm}>{copy.confirm}</button>}
             </div>
           </>}
         </section> : <>
-          {canBlend && !drawing && <div className={styles.description}>
-            {fusion.busy ? copy.preparing : status?.remaining === 0 ? copy.empty : copy.summary}
+          {canBlend && !drawing && (fusion.busy || status?.remaining === 0) && <div className={styles.description}>
+            {fusion.busy ? copy.preparing : copy.empty}
           </div>}
           {fusion.enabled && pose.mode === 'patch' && !drawing && <div className={styles.description}>{copy.frame}</div>}
           {!showing && publish && <div className={styles.notice}>{copy.publishNote}</div>}
@@ -423,7 +425,10 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
           <div className={styles.actions}>
             <button type="button" className="btn small" disabled={locked || !images || drawing}
               onClick={download}>{copy.download}</button>
-            {applyButton}
+            {canBlend ? <button type="button" className={styles.blend} disabled={locked || !images || drawing || status === undefined} onClick={prepareBlend}>
+              <span>{status?.remaining === 0 ? copy.review : copy.ai}</span>
+              <small>{status ? copy.left(status.remaining) : status === null ? copy.check : '…'}</small>
+            </button> : applyButton}
           </div>
         </>}
       </div>

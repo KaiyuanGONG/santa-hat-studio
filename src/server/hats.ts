@@ -4,6 +4,7 @@ import { PERSONAL_SCOPE, personalDevice } from './personalScope';
 import { PRESETS } from '@/shared/hats/kit';
 import { hatFromTraits } from '@/shared/hats/fromTraits';
 import { hatFromWord } from '@/shared/hats/fromWord';
+import { knitIdea } from '@/shared/hats/ideas';
 import { AI_CHECK_TIMEOUT_MS, HAT_FINALIZE_MS, HAT_ROUTE_MS, PAGE_MAX_GIFTS, TRIES_PER_PAGE, UPLOAD_MAX_BYTES, WORD_MAX } from '@/shared/limits';
 import { paletteFromPixels } from '@/shared/palette';
 import { cleanText, graphemes, normalizeWord } from '@/shared/text';
@@ -106,6 +107,9 @@ export async function makeHat(
 
   // The artwork and its card copy are shared. Each new hat has the giver's own tier even on a hit against a legacy original.
   const rarity = forced ?? rollRarity(source, sourceHash, o.device);
+  // Old shared originals used hash-picked colours. Only rotate the curated artwork,
+  // keeping the exact word, the wearer's tier and all existing hats intact.
+  if (source === 'word' && knitIdea(word)) sourceHash = 'word-v2:' + word;
   if (personal?.shape || personal?.yarn) {
     // Style variants change the shared artwork, never the device's rarity roll.
     sourceHash = 'knit:' + (personal.shape ?? 'auto') + ':' + (personal.yarn ?? 'auto') + ':' + sourceHash;

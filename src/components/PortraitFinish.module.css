@@ -33,6 +33,18 @@
   color: inherit; min-height: 35px; cursor: pointer; touch-action: manipulation;
 }
 .comparison { justify-content: space-evenly; }
-.invitation { padding-top: 6px; border-top: 1px dashed #41200947; width: 100%; }
-.invitation .link { font-size: 16px; }
-@media (max-height: 680px) { .finish { gap: 6px; } .picture { width: min(100%, 37dvh); } }
+.invitation {
+  width: 100%; padding: 8px 12px; box-sizing: border-box; border-radius: 14px;
+  background: #faedce; border: 1.5px dashed #bb8052; color: #75401e;
+}
+.inviteBtn {
+  width: 100%; display: flex; justify-content: center; align-items: center; gap: 12px;
+  min-height: 48px; color: inherit; background: none; border: 0; padding: 0;
+  font: 700 15px/1.35 var(--body); cursor: pointer; touch-action: manipulation;
+}
+.inviteBtn svg { flex: none; transform: rotate(-8deg); }
+.inviteBtn span { text-align: left; text-wrap: balance; }
+.inviteBtn small { display: block; color: #805335; opacity: 1; font-size: 13px; }
+.inviteBtn b { margin-left: 2px; font-size: 16px; }
+.invitation > small { margin-top: 5px; padding-top: 5px; border-top: 1px dashed #b37a4566; }
+@media (max-height: 680px) { .finish { gap: 6px; } .picture { width: min(100%, 37dvh); } .invitation { padding: 7px 10px; } }

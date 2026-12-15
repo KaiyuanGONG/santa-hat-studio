@@ -653,6 +653,23 @@ describe('one gift each, fixed hats, rarity', () => {
     expect((await getRepo().getHat(b.hat.id))!).toMatchObject({ deviceId: device, kind: 'ai', sourceHash: 'copy:' + row.sourceHash, imageKey: row.imageKey });
   });
 
+  test('friend suggestions send the original words and curated palette to the maker exactly once', async () => {
+    const { fromWord } = spyMaker();
+    const a = await makeHat(args(word('夜猫子'), { device: 'A' }), { schedule });
+    await pending!();
+    const { hat } = await readJob(a.jobId!, 'A');
+    expect(hat).toMatchObject({ status: 'ready', word: '夜猫子', rarity: rollRarity('word', 'word:夜猫子', 'A') });
+    expect(fromWord).toHaveBeenCalledWith('夜猫子', expect.any(AbortSignal), expect.objectContaining({
+      body: '#493663', brim: '#A99ACA', shape: 'beanie', pattern: 'stars', fixedYarn: false,
+    }));
+    const b = await makeHat(args(word('夜猫子'), { device: 'B' }));
+    expect(b).toMatchObject({ jobId: null, triesLeft: TRIES_PER_PAGE - 1, hat: {
+      word: '夜猫子', rarity: rollRarity('word', 'word:夜猫子', 'B'), image: hat.image,
+    } });
+    expect((await getRepo().getHat(b.hat.id))?.sourceHash).toBe('copy:word-v2:夜猫子');
+    expect(fromWord).toHaveBeenCalledOnce();
+  });
+
   test('normalized words share one image and keep a stable tier for each giver', async () => {
     const { fromWord } = spyMaker();
     const a = await makeHat(args(word('好运'), { device: 'A' }), { schedule });

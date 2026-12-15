@@ -7,12 +7,49 @@ const selectAvatar = async (page: Page) => {
   await expect(page.locator('.crop-box canvas')).toBeVisible();
 };
 
+test('crop brightness is reversible, independent of zoom, and resets on a new photo', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/');
+  await selectAvatar(page);
+  const dialog = page.getByRole('dialog', { name: '把头像放正' });
+  const zoom = dialog.getByRole('slider', { name: '缩放' });
+  const brightness = dialog.getByRole('slider', { name: '亮度' });
+  const reset = button(page, '还原亮度');
+  const light = () => dialog.locator('canvas').evaluate((el: HTMLCanvasElement) => {
+    const data = el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data;
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) sum += data[i]! + data[i + 1]! + data[i + 2]!;
+    return sum / (el.width * el.height * 3);
+  });
+  await expect(brightness).toHaveValue('0');
+  await expect(reset).toBeDisabled();
+  await expect.poll(() => dialog.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+  await zoom.press('ArrowRight');
+  const scale = await zoom.inputValue();
+  const initial = await light();
+  await brightness.press('End');
+  await expect.poll(light).toBeGreaterThan(initial + 5);
+  await brightness.press('Home');
+  await expect.poll(light).toBeLessThan(initial - 5);
+  await reset.click();
+  await expect(brightness).toHaveValue('0');
+  await expect(zoom).toHaveValue(scale);
+  await expect.poll(light).toBeCloseTo(initial, 1);
+  await brightness.press('End');
+  await expect(brightness).toHaveValue('30');
+  await dialog.getByLabel('重选一张').setInputFiles('docs/ai/av_dog.png');
+  await expect(brightness).toHaveValue('0');
+  await expect(reset).toBeDisabled();
+  await expect(zoom).toHaveValue('0');
+});
+
 for (const dpr of [1, 2]) {
-  test(`DPR ${dpr}: crop preview and confirmed avatar match after zooming`, async ({ browser, baseURL }) => {
+  test(`DPR ${dpr}: crop preview and confirmed avatar match after zoom and brightness changes`, async ({ browser, baseURL }) => {
     const page = await browser.newPage({ baseURL, locale: 'zh-CN', deviceScaleFactor: dpr, viewport: { width: 390, height: 844 } });
     await page.goto('/');
     await selectAvatar(page);
-    await page.getByRole('slider').press('ArrowRight');
+    await page.getByRole('slider', { name: '缩放' }).press('ArrowRight');
+    await page.getByRole('slider', { name: '亮度' }).press(dpr === 1 ? 'End' : 'Home');
     const canvas = page.locator('.crop-box canvas');
     await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) =>
       [el.width, el.height, el.parentElement!.clientWidth * devicePixelRatio])).toEqual([300 * dpr, 300 * dpr, 300 * dpr]);
@@ -43,15 +80,15 @@ test('storage refused: back up before leaving, manage on arrival and restore aft
   });
   await page.goto('/');
   const chooser = page.waitForEvent('filechooser');
-  await page.getByLabel('用我的照片免费试戴').click();
-  await (await chooser).setFiles('e2e/fixtures/avatar.png');
+  await page.getByLabel('传我的头像试戴').click();
+  await (await chooser).setFiles('docs/ai/av_cat.png');
   await button(page, '就用这张').click();
-  await button(page, '邀请朋友送帽子').click();
-  await button(page, '先写上你的名字').click();
+  await button(page, '分享给朋友').click();
+  await button(page, '填个名字，开收帽子').click();
   await expect(page.getByLabel('你的名字')).toBeFocused();
   await page.getByLabel('你的名字').fill('小满');
-  await button(page, '创建头像页，邀请朋友').click();
-  await expect(page.getByText(/浏览器没能保存管理权/)).toBeVisible();
+  await button(page, '建好主页，去收帽子').click();
+  await expect(page.getByText(/当前浏览器无法保存管理权/)).toBeVisible();
   const link = await page.locator('.ownerkey input').inputValue();
   await button(page, '存好了').click();
   await expect(page.locator('.ownerkey input')).toBeVisible();
@@ -62,13 +99,13 @@ test('storage refused: back up before leaving, manage on arrival and restore aft
   await page.reload();
   await expect(button(page, '举报此页面')).toBeVisible({ timeout: 15_000 });
   await page.goto(link);
-  await expect(page.getByText(/浏览器没能保存管理权/)).toBeVisible();
+  await expect(page.getByText(/当前浏览器无法保存管理权/)).toBeVisible();
   expect(new URL(page.url()).hash.length).toBe(0);
   await button(page, '复制管理链接').click();
   await button(page, '存好了').click();
   await button(page, '管理头像页').click();
-  await button(page, '删除这个页面').click();
-  await button(page, '删除').click();
+  await button(page, '删除这个主页').click();
+  await button(page, '确认删除').click();
   await expect(page).toHaveURL(/\/$/);
   const gone = await page.request.get('/api/pages/' + new URL(link).pathname.split('/').pop());
   expect(gone.status()).toBe(404);
@@ -133,7 +170,7 @@ test('first wear save rolls back, then a return under the gallery refreshes afte
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.locator('.gal-cell')).toHaveCount(1);
   await button(page, '关闭').click();
-  await expect(page.getByText('阿柴 送来了一顶帽子')).toBeVisible();
+  await expect(page.getByText('阿柴 刚送来一顶新帽子')).toBeVisible();
   await waitForStage(page, s => s.stack === 1);
 });
 
@@ -167,7 +204,7 @@ test('page complaint can be retried after a network error and does not hide the 
   await button(page, '确认举报').click();
   await expect(button(page, '确认举报')).toBeEnabled();
   await button(page, '确认举报').click();
-  await expect(page.getByText('已收到页面举报，等待站长审核')).toBeVisible();
+  await expect(page.getByText('举报已收到，等待站长审核')).toBeVisible();
   await expect(button(page, '送 TA 一顶')).toBeEnabled();
 });
 
@@ -216,14 +253,14 @@ test('English desktop and a full page prevent a paid make while keeping other ac
   let attempted = 0;
   page.on('request', r => { if (r.url().includes('/api/hats')) attempted++; });
   await page.goto('/p/' + slug);
-  await expect(button(page, 'Give a hat')).toBeEnabled({ timeout: 15_000 });
+  await expect(button(page, 'Send a hat')).toBeEnabled({ timeout: 15_000 });
   await page.route('**/api/pages/' + slug, async route => {
     const current = await route.fetch();
     await route.fulfill({ json: { ...await current.json(), giftCount: 100 } });
   });
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(button(page, 'Give a hat')).toHaveCount(0);
-  await expect(button(page, 'Report this page')).toBeEnabled();
+  await expect(button(page, 'Send a hat')).toHaveCount(0);
+  await expect(button(page, 'Report')).toBeEnabled();
   expect(attempted).toBe(0);
   await page.close();
 });

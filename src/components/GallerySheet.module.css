@@ -1,3 +1,13 @@
+.share { margin-inline-start: auto; }
+.share > button:global(.btn) {
+  min-height: 42px;
+  padding: 8px 15px;
+  font-size: 15px;
+  box-shadow: 0 3px 0 #0003;
+}
+.share > button:focus-visible { outline-color: var(--cream); }
+.share + :global(.gal-tiers) { flex-basis: 100%; }
+
 .shelf {
   margin-top: 12px;
   padding-block: 10px 5px;

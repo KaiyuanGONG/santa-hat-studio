@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { ADMIN_ON_EVENT } from '@/components/AdminDoor';
 import LoadingLine from '@/components/LoadingLine';
 import { useLocale, useT } from '@/components/I18n';
@@ -14,12 +14,12 @@ import { useToast } from '@/components/Toast';
 import { useSideways } from '@/components/useSideways';
 import { ApiError, deletePage, getPage, removeGift, reportGift, sendGift, saveDisplay, track } from '@/lib/api';
 import type { HatSourceInput } from '@/lib/knitApi';
-import { persisted, readStore, removeStore, subscribeStore, writeStore } from '@/lib/browserStore';
+import { persisted, readStore, readTab, removeStore, subscribeStore, writeStore } from '@/lib/browserStore';
 import { rememberJob, pendingJob, pendingUntil } from '@/lib/pendingJob';
 import { PAGE_MAX_GIFTS } from '@/shared/limits';
 import styles from './actions.module.css';
 import { christmasLine, isKnittedName } from '@/lib/labels';
-import { plainPageUrl } from '@/lib/ownership';
+import { createdKey, dropHash, plainPageUrl } from '@/lib/ownership';
 import { useOwnerAccess } from './useOwnerAccess';
 import { useReturnRefresh } from './useReturnRefresh';
 import { labelBox } from '@/lib/stageLayout';
@@ -74,8 +74,8 @@ function SheetLoading({ share = false }: { share?: boolean }) {
   );
 }
 
-/** The stage keeps running this long after a card or the sign sheet comes up, so the burst behind it is seen. */
-const WARM_MS = 1000;
+/** The stage keeps running this long after a card or the sign sheet comes up, so an in-flight fling and burst finish even at ~30 fps. */
+const WARM_MS = 2000;
 /** After the lid pops, the burst plays alone for a moment before the card rises over it. */
 const CARD_AFTER_POP_MS = 350;
 /**
@@ -582,7 +582,9 @@ export default function SweaterPage({ initial, allowExpand = false, allowFusion 
   }
   /** 「告诉 {name}」: a line about the hat, with the page link, copied for the friend to send. */
   async function tell(gift: PublicGift): Promise<void> {
-    const text = t('done.tellText', { tier: t(`tier.${gift.hat.rarity}`), url: pageUrl() });
+    const text = gift.hat.rarity === 'N'
+      ? t('done.tellPlain', { url: pageUrl() })
+      : t('done.tellText', { tier: gift.hat.rarity, url: pageUrl() });
     try { await navigator.clipboard.writeText(text); track('share', slug); toast(t('done.tellCopied', { name: page.name })); return; } catch { /* no clipboard: show it */ }
     setShareUrl(text);
   }
@@ -772,10 +774,34 @@ export default function SweaterPage({ initial, allowExpand = false, allowFusion 
   // already sends them so): nothing looks usable while it is not. Only their look changes when they turn on.
   const live = ready || stageFailed || waitedOut;
   const off = !live;
+  // The home shortcut is a one-shot action. A just-created page shows its private link first.
+  const openLinkedSheet = useEffectEvent(() => {
+    const hash = window.location.hash;
+    // Sharing only needs the public page data. Don't wait for the stage assets.
+    if (hash !== '#invite' && !(live && hash === '#gallery')) return;
+    dropHash();
+    // On the first client frame the owner hook can still have its server snapshot.
+    const ownsPage = readStore('owner:' + slug) !== null;
+    if (covered || step !== 'view' || (ownsPage && readTab(createdKey(slug)))) return;
+    if (hash === '#gallery') openGallery();
+    else if (ownsPage) openShare();
+  });
+  useEffect(() => {
+    const visit = () => openLinkedSheet();
+    const frame = window.requestAnimationFrame(visit);
+    window.addEventListener('hashchange', visit);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('hashchange', visit);
+    };
+  }, [live, slug]);
+
   /** A link in the bar: inert (aria-disabled, out of the tab order, a tap does nothing) until the bar turns on. */
   const linkOff = off ? { 'aria-disabled': true, tabIndex: -1 } : {};
   /** 「我也要一顶」: counted as a `want` (fire-and-forget, the navigation never waits for it); nothing while the bar is off. */
   const onMine = (e: { preventDefault(): void }) => { if (off) { e.preventDefault(); return; } track('want', slug); };
+  const shareLabel = t(full ? 'page.shareFull' : 'page.share');
+  const shareAction = owner && <button type="button" className="btn small plain" aria-haspopup="dialog" onClick={openShare}>{shareLabel}</button>;
   let bar: ReactNode = null;
   if (step === 'opening') {
     bar = <button type="button" className="linkbtn cancel" onClick={cancelOpening}>{t('page.cancelKnit')}</button>;
@@ -783,7 +809,7 @@ export default function SweaterPage({ initial, allowExpand = false, allowFusion 
     let left: ReactNode = null, main: ReactNode = null;
     if (idle && owner) {
       left = <button type="button" className="label tagbtn" disabled={off} aria-label={t('save.title')} onClick={() => { dismissGuide(); setSaving(true); }} onPointerEnter={warmSave} onFocus={warmSave}>{t('page.save')}</button>;
-      main = <button type="button" className="btn snow" disabled={off} onClick={openShare} onPointerEnter={warmShare} onFocus={warmShare}>{t('page.share')}</button>;
+      main = <button type="button" className={'btn snow ' + styles.shareButton} aria-haspopup="dialog" disabled={off} onClick={openShare} onPointerEnter={warmShare} onFocus={warmShare}>{shareLabel}</button>;
     } else if (idle && given) {
       left = <button type="button" className="label tagbtn" disabled={off} onClick={() => openCard(given)}>{t('page.seeMine')}</button>;
       main = <Link className="btn snow" href={mineHref} {...linkOff} onClick={onMine}>{t('page.mine')}</Link>;   // the primary action once they have given
@@ -855,7 +881,9 @@ export default function SweaterPage({ initial, allowExpand = false, allowFusion 
         <div className="hint" aria-live="polite">{full && idle ? t('page.full') : owner && showGuide && keyRetry === 'no' ? '' : hint}</div>
         {bar}
         {owner && idle && <div className={styles.knitRow}>
-          <button type="button" className="linkbtn quiet" disabled={off} onClick={() => { dismissGuide(); setKnitting(true); }}>{t('knit.mine')}</button>
+          <button type="button" className="linkbtn quiet" disabled={off} onClick={() => { dismissGuide(); setKnitting(true); }}>
+            <span aria-hidden="true">✦ </span>{t('knit.mine')}
+          </button>
           {admin && !full && <button type="button" className="linkbtn quiet" disabled={off} onClick={openPick} onPointerEnter={warmPick} onFocus={warmPick}>{t('admin.testGift')}</button>}
         </div>}
       </div>
@@ -883,7 +911,7 @@ export default function SweaterPage({ initial, allowExpand = false, allowFusion 
         />
       )}
       {gallery && (   /* unmounted when closed: no tile canvases or pictures kept */
-        <GallerySheet open={gallery} onClose={() => setGallery(false)} page={page} owner={owner} onOpen={openCard} onToggle={toggleWear} onPin={pin}
+        <GallerySheet open={gallery} onClose={() => setGallery(false)} page={page} owner={owner} onOpen={openCard} onToggle={toggleWear} onPin={pin} shareAction={shareAction}
           onStyle={style => {
             const p = pageRef.current, self = p.gifts.find(isStarter);
             if (!self || !owner) return;
@@ -904,7 +932,7 @@ export default function SweaterPage({ initial, allowExpand = false, allowFusion 
       }} />}
       {fitting && owner && fittingGift && (
         <FittingRoom avatarUrl={page.avatarUrl} anchor={page.anchor} gift={fittingGift} fit={page.display?.fit ?? null}
-          publish={!!trying} onInvite={owner ? () => { setFitting(false); setTrying(null); openShare(); } : undefined}
+          publish={!!trying} onInvite={!full ? openShare : undefined}
           ownerSlug={owner ? slug : undefined} allowFusion={owner && allowFusion}
           onClose={() => { setFitting(false); setTrying(null); }}
           onApply={async fit => {
@@ -931,7 +959,7 @@ export default function SweaterPage({ initial, allowExpand = false, allowFusion 
           } : undefined} />
       )}
       {saving && (
-        <SaveSheet slug={slug} name={page.name} avatarUrl={page.avatarUrl} anchor={page.anchor} hats={wornHats} fit={page.display?.fit ?? null} funHats={wornGifts(page).map(g => g.hat)} stage={stageBox} onClose={() => setSaving(false)} />
+        <SaveSheet slug={slug} name={page.name} avatarUrl={page.avatarUrl} anchor={page.anchor} hats={wornHats} fit={page.display?.fit ?? null} funHats={wornGifts(page).map(g => g.hat)} stage={stageBox} onClose={() => setSaving(false)} shareAction={shareAction} />
       )}
       {menu && (
         <OwnerMenu
@@ -940,14 +968,16 @@ export default function SweaterPage({ initial, allowExpand = false, allowFusion 
         />
       )}
       {sharing && (   /* mounted while open: its pictures and URLs go when it closes */
-        <ShareSheet
-          page={page} url={pageUrl()} who={sharing.who} hat={sharing.who === 'friend' ? sharing.hat : null}
-          title={t(full ? 'meta.galleryTitle' : 'meta.title', { name: page.name })} onClose={() => setSharing(null)}
-        />
+        <div className={styles.shareLayer}>
+          <ShareSheet
+            page={page} url={pageUrl()} who={sharing.who} hat={sharing.who === 'friend' ? sharing.hat : null}
+            title={t(full || sharing.who === 'friend' ? 'meta.galleryTitle' : 'meta.title', { name: page.name })} onClose={() => setSharing(null)}
+          />
+        </div>
       )}
-      {keyLink !== null && <OwnerKeySheet link={keyLink} invite={inviteNext} wechat={warnWechat}
+      {keyLink !== null && <OwnerKeySheet link={keyLink} wechat={warnWechat}
         temporary={!persisted('owner:' + slug, readStore('owner:' + slug) ?? '')}
-        onClose={() => { closeKey(); if (inviteNext) openShare(); }} />}
+        onClose={closeKey} onInvite={inviteNext ? () => { closeKey(); openShare(); } : undefined} />}
       {complaint && <PageDialog slug={slug} onClose={() => setComplaint(false)}
         onError={e => toast(errorText(codeOf(e)))} />}
       {shareUrl !== null && <PageDialog text={shareUrl} onClose={() => setShareUrl(null)} />}

@@ -3,12 +3,49 @@ import { hatFromWord } from './fromWord';
 import { hatFromTraits } from './fromTraits';
 import { hatGeometry, spriteKey } from './render';
 import { PRESETS, hash } from './kit';
+import { customDesign, SHAPES } from './custom';
+import { knitIdea } from './ideas';
+import { WORD_MAX } from '../limits';
+import { graphemes } from '../text';
 
 test('word hats', () => {
   expect(hatFromWord('暴富')).toMatchObject({ id: 'gold', name: '「暴富」帽', from: '「暴富」' });
   expect(hatFromWord('')).toMatchObject({ id: 'classic' });
   const a = hatFromWord('不加班'), b = hatFromWord('不加班');
   expect(a).toEqual(b); expect(a.id.startsWith('w')).toBe(true); expect(a.name).toBe('「不加班」帽');
+});
+
+test.each([
+  ['橘猫开会', 'Cat nap', 'earflap', '#F1DEC0'],
+  ['草莓牛奶', 'Berries', 'beret', '#F3BBC4'],
+  ['今天不上班', 'Off duty', 'beanie', '#233558'],
+  ['嘴硬心软', 'Softie', 'fisherman', '#843246'],
+  ['夜猫子', 'Up late', 'beanie', '#493663'],
+  ['显眼包', 'Goofball', 'pointy', '#BC2239'],
+] as const)('both languages keep the %s palette and motif through each cut', (zh, en, original, body) => {
+  const idea = knitIdea(zh)!;
+  expect(idea).toMatchObject({ shape: original, body });
+  expect(idea.pattern).not.toBe('plain');
+  for (const word of [zh, en]) {
+    expect(graphemes(word).length).toBeLessThanOrEqual(WORD_MAX);
+    const spec = hatFromWord(word);
+    expect(spec).toMatchObject(idea);
+    expect(customDesign(spec, { shape: original })).toEqual(spec);
+    for (const shape of SHAPES) {
+      expect(customDesign(spec, { shape })).toMatchObject({
+        shape, body, brim: idea.brim, accent: idea.accent, pattern: idea.pattern,
+        topper: shape === 'beanie' || shape === 'pointy' ? 'pom' : 'none',
+      });
+    }
+  }
+});
+
+test('only whole suggestions are curated, explicit words and yarn remain in control', () => {
+  expect(knitIdea('不加班')).toEqual(knitIdea('  OFF   DUTY  '));
+  expect(knitIdea('纯绿今天不上班')).toBeUndefined();
+  expect(hatFromWord('纯绿今天不上班')).toMatchObject({ pattern: 'plain', body: '#13766A', brim: '#13766A' });
+  expect(customDesign(hatFromWord('今天不上班'), { shape: 'beret', yarn: 'pine' }))
+    .toMatchObject({ shape: 'beret', body: '#146152', pattern: 'stars', topper: 'none' });
 });
 test('trait hats', () => {
   const pal = derive('#6F93D2', '#E0A565');

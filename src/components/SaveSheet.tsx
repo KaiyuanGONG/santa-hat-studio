@@ -2,7 +2,7 @@
 
 import StudioLinks from './StudioLinks';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useT } from '@/components/I18n';
 import Sheet from '@/components/Sheet';
 import { track } from '@/lib/api';
@@ -130,10 +130,11 @@ export interface SaveSheetProps {
   /** The page's stage (its size and the label's bottom edge): the hats get its room, so they are as big as on the page. */
   stage: StageBox;
   onClose(): void;
+  shareAction?: ReactNode;
 }
 
 /** Show the fitted square immediately. Keep the optional stack independent of its layout and image loads. */
-export default function SaveSheet({ slug, name, avatarUrl, anchor, hats, fit = null, funHats, stage, onClose }: SaveSheetProps) {
+export default function SaveSheet({ slug, name, avatarUrl, anchor, hats, fit = null, funHats, stage, onClose, shareAction }: SaveSheetProps) {
   const t = useT();
   const [shape, setShape] = useState<AvatarShape>('square');
   const canStack = !!funHats && funHats.length > 1;
@@ -177,14 +178,15 @@ export default function SaveSheet({ slug, name, avatarUrl, anchor, hats, fit = n
           {current === 'tall' && <p className="save-line">{t('save.tallHint')}</p>}
           {/* WeChat's webview does not download blob: links: there the long-press line is the way, and says so first. */}
           <p className={'save-line' + (wechat ? ' lead' : '')}>{t('save.longPress')}</p>
-          {!wechat && (
-            <div className="actions">
-              {ready.picture.href && <a className="btn small" href={ready.picture.href} download="santa-hat.png">{t('save.download')}</a>}
-            </div>
-          )}
-          <StudioLinks />
         </>
       )}
+      {(shareAction || (!wechat && ready?.picture.href)) && (
+        <div className="actions">
+          {!wechat && ready?.picture.href && <a className="btn small" href={ready.picture.href} download="santa-hat.png">{t('save.download')}</a>}
+          {shareAction}
+        </div>
+      )}
+      {ready && <StudioLinks />}
     </Sheet>
   );
 }

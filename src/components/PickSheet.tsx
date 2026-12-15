@@ -12,6 +12,7 @@ import { RARITIES, type Rarity } from '@/shared/rarity';
 import { WORD_MAX } from '@/shared/limits';
 import { cleanText, limitGraphemes } from '@/shared/text';
 import styles from './PhotoPicker.module.css';
+import pick from './PickSheet.module.css';
 
 /** The ready-made hats a friend may give (spec-2 §2), in this order. */
 export const PICK_PRESETS: readonly PresetId[] = ['classic', 'shiba', 'girl', 'gold', 'love', 'deer'];
@@ -72,14 +73,15 @@ function TierRow({ value, set }: { value: Rarity | null; set(r: Rarity | null): 
 }
 
 /**
- * "Give them a hat": the two AI options first (a picture, a word — each with its published odds), the tries line, then
- * the six ready-made hats, which are free. At 0 tries the AI options are off and the presets stay.
+ * Start with a word that reminds the giver of their friend. At zero tries
+ * the ready-made hats stay available without an AI request.
  */
 export default function PickSheet({ open, name, onClose, onPreset, onWord, onAvatar, triesLeft, tier }: PickSheetProps) {
   const t = useT(), toast = useToast();
   const [word, setWord] = useState('');
-  const wordNoteId = useId(), photoNoteId = useId();
+  const wordNoteId = useId(), photoNoteId = useId(), triesId = useId();
   const out = triesLeft === 0;
+  const describedBy = (id: string) => triesLeft === null ? id : id + ' ' + triesId;
 
   function knit(e: FormEvent) {
     e.preventDefault();
@@ -91,18 +93,32 @@ export default function PickSheet({ open, name, onClose, onPreset, onWord, onAva
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={t('pick.title', { name })} onBackdrop={onClose} closeLabel={t('pick.close')} className="pick">
+    <Sheet open={open} onClose={onClose} title={t('pick.title', { name })} onBackdrop={onClose} closeLabel={t('pick.close')} className={'pick ' + pick.sheet}>
       {triesLeft !== null && (
-        <p className={'tries' + (out ? ' out' : '')} aria-live="polite">
+        <p id={triesId} className={'tries ' + pick.balance + (out ? ' out' : '')} aria-live="polite">
           {t('pick.body')} <strong>{out ? t('pick.exhausted') : t('pick.triesLeft', { n: triesLeft })}</strong>
+          {!out && <> <span>· {t('pick.countNote')}</span></>}
         </p>
       )}
       {tier && <TierRow value={tier.value} set={tier.set} />}
       {!out && (
         <>
-          <p className="pick-terms">{t(tier ? 'admin.terms' : 'pick.terms')}</p>
-          <label className={'opt me ' + styles.picker}>
-            <input type="file" accept="image/*" aria-label={t('pick.avatar')} aria-describedby={photoNoteId} disabled={!open}
+          <form className={'row ' + pick.word} onSubmit={knit}>
+            <input
+              value={word} placeholder={t('pick.wordPlaceholder')} aria-label={t('pick.wordLabel')} enterKeyHint="go" autoComplete="off"
+              aria-describedby={describedBy(wordNoteId)}
+              onChange={e => setWord((e.nativeEvent as InputEvent).isComposing ? e.target.value : limitGraphemes(e.target.value, WORD_MAX))}
+              onCompositionEnd={e => setWord(limitGraphemes(e.currentTarget.value, WORD_MAX))}
+            />
+            <button type="submit" className="btn small">{t('pick.knit')}</button>
+          </form>
+          <div className={'word-samples ' + pick.ideas} role="group" aria-label={t('pick.ideas')}>
+            {(['pick.snow', 'pick.cherry', 'pick.short'] as const).map(key =>
+              <button type="button" key={key} data-selected={word === t(key) || undefined} onClick={() => setWord(t(key))}>{t(key)}</button>)}
+          </div>
+          <p className="pick-word-note" id={wordNoteId}>{t('pick.wordNote')}</p>
+          <label className={'opt me ' + styles.picker + ' ' + pick.photo}>
+            <input type="file" accept="image/*" aria-label={t('pick.avatar')} aria-describedby={describedBy(photoNoteId)} disabled={!open}
               onChange={e => { const f = takePhoto(e.currentTarget); if (open && f) onAvatar(f); }} />
             <span className="opt-sample" role="img" aria-label={t('pick.example')}>
               <span className="example-avatar" aria-hidden="true" />
@@ -115,33 +131,20 @@ export default function PickSheet({ open, name, onClose, onPreset, onWord, onAva
               <span id={photoNoteId} className="opt-note">{t('pick.avatarNote')}</span>
             </span>
           </label>
-          <form className="row" onSubmit={knit}>
-            <input
-              value={word} placeholder={t('pick.wordPlaceholder')} aria-label={t('pick.wordLabel')} enterKeyHint="go" autoComplete="off"
-              aria-describedby={wordNoteId}
-              onChange={e => setWord((e.nativeEvent as InputEvent).isComposing ? e.target.value : limitGraphemes(e.target.value, WORD_MAX))}
-              onCompositionEnd={e => setWord(limitGraphemes(e.currentTarget.value, WORD_MAX))}
-            />
-            <button type="submit" className="btn small">{t('pick.knit')}</button>
-          </form>
-          <div className="word-samples" role="group" aria-label={t('pick.ideas')}>
-            {(['pick.snow', 'pick.cherry', 'pick.short'] as const).map(key =>
-              <button type="button" key={key} onClick={() => setWord(t(key))}>{t(key)}</button>)}
-          </div>
-          <p className="pick-word-note" id={wordNoteId}>{t('pick.wordNote')}</p>
         </>
       )}
+      <h3 className="pick-sec">{t('pick.presets')}<small>{t('pick.free')}</small></h3>
+      <div className={'opts ' + pick.tiles}>
+        {PICK_PRESETS.map(id => <PresetTile key={id} id={id} onPick={onPreset} />)}
+      </div>
       <details className="pick-odds">
         <summary>{t('pick.oddsTitle')}</summary>
         <p>{t('pick.odds', { odds: oddsLine('avatar') })}</p>
         <p>{t('pick.wordOdds', { odds: oddsLine('word') })}</p>
         <p>{t('pick.presetOdds', { odds: oddsLine('preset') })}</p>
         <p>{t('pick.fallback')}</p>
+        <p>{t(tier ? 'admin.terms' : 'pick.terms')}</p>
       </details>
-      <h3 className="pick-sec">{t('pick.presets')}<small>{t('pick.free')}</small></h3>
-      <div className="opts">
-        {PICK_PRESETS.map(id => <PresetTile key={id} id={id} onPick={onPreset} />)}
-      </div>
     </Sheet>
   );
 }

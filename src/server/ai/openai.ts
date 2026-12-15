@@ -5,7 +5,7 @@ import { AppError } from '../errors';
 import { fusionPrompt } from './fusionPrompt';
 import { knitTemplate } from '../images';
 import { ANALYSIS_SCHEMA, ANALYSIS_SYSTEM, editPrompt, OUTPAINT_PROMPT, wordPrompt } from './prompts';
-import { errorKind, ProviderError, type Analyzer, type HatMaker, type Moderator, type Outpainter } from './types';
+import { errorKind, ProviderError, type Analyzer, type FusionReference, type HatMaker, type Moderator, type Outpainter } from './types';
 
 const BASE = 'https://api.openai.com/v1';
 const IMAGE_MODEL = 'gpt-image-2.6-flare';
@@ -162,16 +162,17 @@ export function openaiModerator(key: string): Moderator {
   };
 }
 
-/** Exactly one edit of the composed preview. No original, second image or text input. */
-export async function fuseWithOpenAI(key: string, frame: Uint8Array, signal: AbortSignal) {
+/** One edit. New clients send a crop and a hat, legacy clients send a composited preview. */
+export async function fuseWithOpenAI(key: string, frame: Uint8Array, signal: AbortSignal, reference?: FusionReference) {
   const form = new FormData();
   form.set('model', IMAGE_MODEL);
   form.set('size', IMAGE_PARAMS.size);
   form.set('quality', IMAGE_PARAMS.quality);
   form.set('background', 'opaque');
   form.set('output_format', 'png');
-  form.set('prompt', fusionPrompt());
+  form.set('prompt', fusionPrompt(reference?.guide));
   form.append('image[]', pngBlob(frame), 'portrait.png');
+  if (reference) form.append('image[]', pngBlob(reference.hat), 'hat.png');
   const res = await fetch(`${BASE}/images/edits`, {
     method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal, redirect: 'error',
   });

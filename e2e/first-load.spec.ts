@@ -11,7 +11,7 @@ test('the server sends a shell: knitted page colour, the loading line, and a bar
   expect(html).toContain(`--bg:${page.palette.bg}`);
   expect(html).toMatch(/<p class="loading-line" role="status"><span class="sr">穿针引线中…<\/span>/);
   expect(html).toMatch(/<button type="button" class="btn snow" disabled="">送 TA 一顶<\/button>/);
-  expect(html).toMatch(/<a class="label tagbtn" aria-disabled="true" tabindex="-1" href="\/\?from=[^"]+">我也做头像<\/a>/);
+  expect(html).toMatch(/<a class="label tagbtn" aria-disabled="true" tabindex="-1" href="\/\?from=[^"]+">我也做一个<\/a>/);
   expect(html).toContain(PROBE);                                   // the old-browser check is in the page
 });
 
@@ -24,7 +24,7 @@ test('the bar stays off until the stage is ready, then turns on without moving',
   const give = page.getByRole('button', { name: '送 TA 一顶' });
   await expect(give).toBeDisabled();
   await expect(page.getByRole('button', { name: '展馆', exact: true })).toBeDisabled();
-  await expect(page.getByRole('link', { name: '我也做头像' })).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('link', { name: '我也做一个' })).toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByRole('status').filter({ hasText: '穿针引线中…' })).toBeVisible();
   await expect(page.getByRole('button', { name: '声音开关' })).toHaveCount(0);   // nothing that looks usable
   // The display face arrives after hydration (its stylesheet is not render-blocking) and changes text widths: measure
@@ -34,7 +34,7 @@ test('the bar stays off until the stage is ready, then turns on without moving',
   release();
   await waitForStage(page, s => s.fabric === 'ready');
   await expect(give).toBeEnabled();
-  await expect(page.getByRole('link', { name: '我也做头像' })).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('link', { name: '我也做一个' })).not.toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByText('穿针引线中…')).toHaveCount(0);
   expect(await give.boundingBox()).toEqual(before);
 });
@@ -142,7 +142,7 @@ test('a stalled avatar never leaves the bar dead: it turns on within the wait, a
   await expect(give).toBeDisabled();
   await expect(give).toBeEnabled({ timeout: 11_000 });                         // STAGE_WAIT_MS (8 s) from hydration
   await expect(page.getByText('穿针引线中…')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '我也做头像' })).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('link', { name: '我也做一个' })).not.toHaveAttribute('aria-disabled', 'true');
   await page.getByRole('button', { name: '展馆', exact: true }).click();
   await expect(page.getByRole('dialog', { name: /展馆/ })).toBeVisible();
   await page.getByRole('dialog', { name: /展馆/ }).getByRole('button', { name: '关闭' }).click();
@@ -163,7 +163,7 @@ test('a stage that cannot be made: the page says so in one line and still works'
   });
   const page = await context.newPage();
   await page.goto('/p/' + slug);
-  await expect(page.getByText('预览没加载出来，仍然可以送帽子')).toBeVisible({ timeout: 5_000 });   // well before the wait
+  await expect(page.getByText('动态背景没加载出来，照样能送帽子')).toBeVisible({ timeout: 5_000 });   // well before the wait
   const title = page.locator('h1.page-title');                                  // whose page, and its count, still show
   await expect(title).toHaveClass(/\bon\b/);
   await expect(title).toHaveCSS('opacity', '1');
@@ -216,7 +216,7 @@ test('「我也做头像」 is counted as a want, and the navigation does not wa
   await page.route('**/api/track', () => { /* never answered: the tap must still navigate */ });
   await page.goto('/p/' + slug);
   await waitForStage(page, s => s.fabric === 'ready');
-  await page.getByRole('link', { name: '我也做头像' }).click();
+  await page.getByRole('link', { name: '我也做一个' }).click();
   await expect(page).toHaveURL(new RegExp(`/\\?from=${slug}$`));
   expect(wants).toEqual([slug]);
 });

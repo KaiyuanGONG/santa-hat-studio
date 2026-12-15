@@ -19,7 +19,6 @@ export default function BrimTarget({ hint, fit, prompt, onPlace, onTap }: {
     return { x: clamp((e.clientX - box.left) / box.width), y: clamp((e.clientY - box.top) / box.height) };
   };
   const cancel = () => { pointer.current = null; setLine(undefined); };
-  const [a, b] = line ?? [{ x: .25, y: .325 }, { x: .73, y: .265 }];
   return <button type="button" className={styles.portrait} data-placing={prompt || undefined}
     aria-label={hint} onClick={e => { if (!moved.current || e.detail === 0) onTap(); }}
     onPointerDown={e => {
@@ -43,11 +42,11 @@ export default function BrimTarget({ hint, fit, prompt, onPlace, onTap }: {
       if (next) { moved.current = true; onPlace(next); }
     }}
     onPointerCancel={cancel} onLostPointerCapture={cancel}>
-    {(prompt || line) && <svg viewBox="0 0 100 100" className={styles.brim} data-idle={!line || undefined} aria-hidden="true">
+    {line && <svg viewBox="0 0 100 100" className={styles.brim} aria-hidden="true">
       <g strokeLinecap="round">
-        <line x1={a.x*100} y1={a.y*100} x2={b.x*100} y2={b.y*100} stroke="#2b271f" strokeWidth="2" />
-        <line x1={a.x*100} y1={a.y*100} x2={b.x*100} y2={b.y*100} stroke="#ffdc6b" strokeWidth="1.25" strokeDasharray="2 2.4" />
-        {[a,b].map((p,i) => <circle key={i} cx={p.x*100} cy={p.y*100} r="2.4" fill="#ffdc6b" stroke="#573427" strokeWidth=".8" />)}
+        <line x1={line[0].x*100} y1={line[0].y*100} x2={line[1].x*100} y2={line[1].y*100} stroke="#2b271f" strokeWidth="2" />
+        <line x1={line[0].x*100} y1={line[0].y*100} x2={line[1].x*100} y2={line[1].y*100} stroke="#ffdc6b" strokeWidth="1.25" strokeDasharray="2 2.4" />
+        {line.map((p,i) => <circle key={i} cx={p.x*100} cy={p.y*100} r="2.4" fill="#ffdc6b" stroke="#573427" strokeWidth=".8" />)}
       </g>
     </svg>}
   </button>;

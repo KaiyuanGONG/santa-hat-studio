@@ -1,5 +1,6 @@
 import { shade } from '../color';
 import type { HatSpec } from '../types';
+import { isKnitIdea } from './ideas';
 import { knitStyle, type NewShape } from './kit';
 
 export const SHAPES = ['pointy', 'beanie', 'fisherman', 'beret', 'earflap'] as const satisfies readonly NewShape[];
@@ -7,11 +8,18 @@ export const YARNS = { berry: '#B32640', pine: '#146152', cream: '#F1DFBD', lake
 export type Yarn = keyof typeof YARNS;
 export type CustomDesign = { shape?: NewShape; yarn?: Yarn };
 
-/** The local swatch and the server request use the same style constraints.
- * Omitted options keep the original random choices and the existing cache. */
+/** Keep the original design unless the wearer chooses a cut or colour. */
 export function customDesign(spec: HatSpec, { shape, yarn }: CustomDesign): HatSpec {
   if (!shape && !yarn) return spec;
-  const cut = shape && shape !== spec.shape ? knitStyle(spec.seed, shape, spec.pattern === 'plain' ? 'plain' : undefined) : spec;
+  // Switching the cut of a featured idea must not reroll its motif into plain wool.
+  const featured = isKnitIdea(spec.id);
+  let cut: Pick<HatSpec, 'shape' | 'pattern' | 'topper'> = spec;
+  if (shape && shape !== spec.shape) {
+    cut = featured
+      ? { shape, pattern: spec.pattern, topper: shape === 'pointy' || shape === 'beanie' ? 'pom' : 'none' }
+      : knitStyle(spec.seed, shape, spec.pattern === 'plain' ? 'plain' : undefined);
+  }
+  if (featured && !yarn) return { ...spec, ...cut, brimStyle: cut.shape === 'pointy' ? 'fur' : 'rib' };
   const plain = cut.pattern === 'plain', festive = cut.shape === 'pointy';
   const body = yarn ? YARNS[yarn] : spec.body;
   const accent = yarn === 'cream' ? '#9E3544' : '#FFF3D6';

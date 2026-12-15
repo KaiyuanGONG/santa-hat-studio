@@ -81,8 +81,8 @@
 :root {
   --bg: #2f9a94; --bgDeep: #237a75; --bgLift: #49b5ae; --soft: #eaf7f6; --ink: #0f2e2c; --cream: #FFF8EA; --accent: #f6ad4b; --accentDeep: #d98324;
   --xmas: #D8404F; --xmasInk: #FFF8EA;
-  --cw: clamp(215px, min(72vw, calc((100vh - 250px) / 1.42)), 280px);   /* browsers without dvh keep this line */
-  --cw: clamp(215px, min(72vw, calc((100dvh - 250px) / 1.42)), 280px);
+  --cw: clamp(208px, min(72vw, calc((100vh - 262px) / 1.42)), 280px);   /* browsers without dvh keep this line */
+  --cw: clamp(208px, min(72vw, calc((100dvh - 262px) / 1.42)), 280px);
   --display: "ZCOOL KuaiLe", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --body: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   color-scheme: light;
@@ -212,7 +212,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
   color: var(--ink); font: 400 26px/1 var(--body); cursor: pointer; display: grid; place-items: center;
 }
 .opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.opt { border: 2px solid var(--ink); border-radius: 16px; background: #fff; padding: 6px 4px 8px; text-align: center; cursor: pointer; font: inherit; color: inherit; min-width: 0; }
+.opt { border: 2px solid var(--ink); border-radius: 16px; background: #fff; padding: 6px 4px 8px; text-align: center; cursor: pointer; font: inherit; color: inherit; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
 .opt:active:not(:disabled) { transform: scale(.96); }
 .opt:disabled { cursor: default; opacity: .55; }
 .opt canvas { display: block; margin: 0 auto; width: min(74px, 100%); height: auto; }
@@ -225,9 +225,15 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 .opt .opt-sample span { font-size: 15px; font-weight: 700; opacity: 1; }
 .opt .example-avatar { width: clamp(34px, 10vw, 46px); aspect-ratio: 1; border-radius: 30%; background: center/contain no-repeat url(/example-cat-avatar.webp); }
 .opt .example-hat { width: clamp(50px, 16vw, 74px); aspect-ratio: 1; background: center/contain no-repeat url(/example-cat-hat.webp); }
-.opt.me b { font-size: 17px; }
-.opt.me .opt-text span { font-size: 13px; line-height: 1.4; opacity: .9; overflow-wrap: anywhere; }
-.opt.me .opt-text .opt-note { font-size: 12px; opacity: .78; margin-top: 3px; }
+.opt.me b { font-size: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.opt.me .opt-badge {
+  font: 700 11px/1.2 var(--body); font-style: normal;
+  padding: 2px 7px; border-radius: 999px;
+  background: linear-gradient(120deg, #ffe39e, #fff5cf 50%, #ffd27d);
+  color: #6b3410; border: 1px solid #d59b42;
+}
+.opt.me .opt-text span { font-size: 13px; line-height: 1.38; opacity: .9; overflow-wrap: anywhere; }
+.opt.me .opt-text .opt-note { font-size: 11.5px; opacity: .75; margin-top: 2px; }
 .row { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
 .row input {
   flex: 1; min-width: 0; font: 16px var(--body); color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 11px 12px;
@@ -246,10 +252,10 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
   font: 600 12px/1.3 var(--body);
 }
 .word-samples button:active { background: #ffe4a0; }
-.pick-odds { font-size: 13px; }
-.pick-odds summary { line-height: 1.4; padding-block: 10px; cursor: pointer; font-weight: 600; }
-.pick-odds p { margin-bottom: 4px; opacity: .9; }
-.sheet h3.pick-sec { margin: 4px 0 8px; font: 700 14px/1.3 var(--body); display: flex; align-items: center; gap: 8px; }
+.sheet h3.pick-sec { margin: 12px 0 8px; font: 700 14px/1.3 var(--body); display: flex; align-items: center; gap: 8px; }
+.pick-odds { font-size: 12.5px; margin-top: 8px; }
+.pick-odds summary { line-height: 1.4; padding-block: 8px; cursor: pointer; font-weight: 600; }
+.pick-odds p { margin-bottom: 4px; opacity: .88; }
 .sheet h3.pick-sec small { font-size: 12px; font-weight: 500; order: 2; }
 .sheet h3.pick-sec::before { content: ""; flex: 1; order: 1; border-top: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent); }
 .sheet p.tries.out { color: var(--ink); font-weight: 600; }
@@ -311,7 +317,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 /* the hat card */
 .over {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px;
-  background: color-mix(in srgb, var(--ink) 86%, transparent); z-index: 6; perspective: 900px; touch-action: pan-y; overflow-y: auto;
+  background: color-mix(in srgb, var(--ink) 86%, transparent); z-index: 6; perspective: 900px; touch-action: pan-y;
+  /* The flash and rarity rays extend past the card. Only the actions should scroll. */
+  overflow-x: hidden; overflow-y: auto;
   justify-content: safe center; padding: 8px; box-sizing: border-box;
 }
 .over > * { flex-shrink: 0; }
@@ -387,7 +395,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .hat-perk {
   margin: 6px 3px 1px; padding: 5px 6px; border-radius: 6px; flex: none; line-height: 1.45;
   background: color-mix(in srgb, var(--tierInk) 8%, transparent);
-  font-size: max(11px, calc(var(--cw) * .045)); overflow-wrap: anywhere;
+  font-size: max(11px, calc(var(--cw) * .045)); overflow-wrap: anywhere; text-wrap: balance;
 }
 .hat-perk strong {
   display: inline-block; margin-right: .55em; color: var(--tierInk); font-weight: 800; white-space: nowrap;
@@ -622,6 +630,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .gal-worn::after { content: ""; position: absolute; inset: 2px; border: 1px dashed color-mix(in srgb, var(--xmasInk) 70%, transparent); border-radius: 2px 2px 5px 5px; }
 /* a worn hat is the loudest thing on the shelf: a red ring and its ribbon */
 .gal-cell.worn .gal-tile { box-shadow: 0 0 0 2.5px var(--xmas), 0 0 14px color-mix(in srgb, var(--xmas) 45%, transparent), 0 0 8px var(--glow); }
+.gal-grid:has(.gal-word) .gal-tile:not(:has(.gal-word)) .gal-by { margin-top: 17px; }
+.gal-word { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; height: 17px; font: 700 13px/17px var(--body); }
 .gal-by { display: block; padding: 4px 2px 3px; font-size: 11px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gal-toggle {
   position: relative; align-self: stretch; display: flex; justify-content: center; align-items: flex-start; min-height: 44px; padding: 8px 0 4px; margin: 0;
@@ -660,11 +670,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 }
 
 /* The manage link sheet and the owner menu */
-.sheet p.key-keep { opacity: 1; font-size: 14px; font-weight: 600; line-height: 1.5; }
-.key-actions { margin-top: 14px; }
-@media (max-width: 430px) { .key-actions .btn { flex: 1 0 100%; } }
-.sheet p.key-caption { margin: 0 0 6px; font-size: 12px; font-weight: 700; opacity: 1; }
-.sheet p.key-lose { margin: -4px 0 12px; padding: 8px 10px; border-left: 4px solid var(--xmas); background: color-mix(in srgb, var(--xmas) 9%, transparent); font-size: 13px; font-weight: 700; opacity: 1; color: var(--ink); }
+.sheet p.key-keep { opacity: 1; font-size: 13.5px; font-weight: 600; line-height: 1.45; margin-bottom: 10px; }
+.key-actions { margin-top: 12px; flex-wrap: nowrap; gap: 10px; }
+.key-actions .btn { flex: 1 1 0; min-width: 0; padding-inline: 10px; font-size: clamp(14px, 4vw, 17px); }
+.sheet p.key-caption { margin: 0 0 5px; font-size: 12px; font-weight: 700; opacity: .9; }
+.sheet p.key-lose { margin: -2px 0 10px; padding: 7px 10px; border-left: 3.5px solid var(--xmas); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--xmas) 9%, transparent); font-size: 12.5px; font-weight: 700; opacity: 1; color: var(--ink); }
 .sheet p.menu-note { margin: 0 0 12px; font-size: 13px; }
 .ownerkey .row { margin-top: 6px; }
 .owner-menu h2 { padding-right: 44px; }
@@ -683,10 +693,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .tier-opt.on { background: var(--xmas); border-color: var(--xmas); color: var(--xmasInk); }
 
 /* Home: a returning owner's way back to their page */
-.home-back { flex: 0 1 auto; max-width: 42%; margin-top: 4px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; line-height: 1.25; text-decoration: none; transform: rotate(2deg); }
-/* Chinese: the tag breaks only between words (HomeScreen puts <wbr> there), and the title keeps its one line beside it. */
+.home-back { flex: 0 0 auto; white-space: nowrap; margin-top: 2px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; line-height: 1.2; text-decoration: none; transform: rotate(2deg); }
 .home-back:lang(zh) { word-break: keep-all; }
-@media (max-width: 420px) { .home-back { flex-shrink: 0; max-width: 29%; padding-inline: 8px; } }
+@media (max-width: 420px) { .home-back { padding-inline: 9px; font-size: 12px; } }
 .title-row.spread > .home-title { overflow-wrap: anywhere; }
 .home-title small { text-wrap: balance; }
 
@@ -754,8 +763,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 }
 
 @media (max-height: 640px) {
-  .title-row .home-title { font-size:0; line-height:0; padding-block:8px; }
-  .home-title small { margin:0; font-size:11px; }
+  .title-row .home-title { font-size:15px; line-height:1.2; padding:6px 12px 7px; margin-top:-4px; }
+  .home-title small { display:none; }
+  .home-back { margin-top:-2px; min-height:34px; padding:5px 9px 6px; font-size:11px; }
   /* A wrapped English countdown should clear the star on a tall hat. */
   .title-row .page-title { margin-top:-6px; padding-block:7px; font-size:16px; }
   .page-title .label-open small { font-size:11px; line-height:16px; }

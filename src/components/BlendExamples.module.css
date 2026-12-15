@@ -22,3 +22,10 @@
 .tabs button[aria-pressed=true] {
   outline: 1px dashed #d2e8cd; outline-offset: -4px; background: #22564c; color: #fff5dc;
 }
+.examples .tip {
+  margin: 8px 0 0;
+  color: #516156;
+  font: 500 13px/1.5 var(--body);
+  text-wrap: balance;
+  text-align: center;
+}

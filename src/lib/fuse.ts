@@ -1,7 +1,7 @@
 import { ApiError } from './api';
 import { prepareJob } from './knitApi';
 import { readStore } from './browserStore';
-import { FUSION_VERSION, type FusionStatus } from '@/shared/fusion';
+import { FUSION_VERSION, type FusionGuide, type FusionStatus } from '@/shared/fusion';
 
 export async function readBalance(signal: AbortSignal): Promise<FusionStatus> {
   const res = await fetch('/api/fusion', { method: 'GET', cache: 'no-store', signal });
@@ -11,8 +11,8 @@ export async function readBalance(signal: AbortSignal): Promise<FusionStatus> {
   return state as FusionStatus;
 }
 
-/** Called only from the confirmation button. No client-supplied prompt or original picture. */
-export async function submitFusion(frame: Blob, slug?: string) {
+/** Only the confirmation button may send the crop, hat and approximate pose. */
+export async function submitFusion({ frame, hat, guide }: { frame: Blob; hat: Blob; guide: FusionGuide }, slug?: string) {
   const headers: Record<string, string> = { 'x-confirm-fusion': FUSION_VERSION };
   const form = new FormData();
   if (slug) {
@@ -22,7 +22,9 @@ export async function submitFusion(frame: Blob, slug?: string) {
     form.set('slug', slug);
   }
   form.set('scope', slug ? 'page' : 'local');
-  form.set('frame', frame, 'fitting.png');
+  form.set('frame', frame, 'portrait.png');
+  form.set('hat', hat, 'hat.png');
+  form.set('guide', JSON.stringify(guide));
   await prepareJob(); // establish the signed cookie with no image, prompt or charge
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 65_000);

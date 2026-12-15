@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useT } from '@/components/I18n';
 import Sheet from '@/components/Sheet';
 import TileArt from './TileArt';
@@ -22,6 +22,7 @@ export interface GallerySheetProps {
   page: PublicPage;
   /** The page owner: each tile gets a wear toggle. */
   owner: boolean;
+  shareAction?: ReactNode;
   /** A tile was tapped: show its card. */
   onOpen(gift: PublicGift): void;
   /** The owner tapped a tile's wear toggle. */
@@ -36,7 +37,7 @@ export interface GallerySheetProps {
  * plaque with the score, the per-tier counts, how the page ranks, and the achievement chips. Tiles draw their hat only
  * while they are near the scrolled window (one IntersectionObserver for all), so hundreds of hats stay light.
  */
-export default function GallerySheet({ open, onClose, page, owner, onOpen, onToggle, onPin, onStyle }: GallerySheetProps) {
+export default function GallerySheet({ open, onClose, page, owner, shareAction, onOpen, onToggle, onPin, onStyle }: GallerySheetProps) {
   const t = useT();
   const gridRef = useRef<HTMLUListElement>(null);
   const watcher = useRef<{ io: IntersectionObserver | null; cbs: Map<Element, (near: boolean) => void> }>({ io: null, cbs: new Map() });
@@ -79,6 +80,7 @@ export default function GallerySheet({ open, onClose, page, owner, onOpen, onTog
           <b>{t('gallery.score', { score: stats.score })}</b>
           {pct !== null && <span>{t('score.percentile', { pct })}</span>}
         </div>
+        {owner && shareAction && <div className={styles.share}>{shareAction}</div>}
         {tiers.length > 0 && (
           <ul className="gal-tiers">
             {tiers.map(([r, n]) => (
@@ -88,7 +90,6 @@ export default function GallerySheet({ open, onClose, page, owner, onOpen, onTog
         )}
       </div>
 
-      {gifts.length > stats.friends && <p className="gal-tip">{t('gallery.selfNote')}</p>}
       <div className="gal-ach" role="group" aria-label={t('gallery.achTitle')}>
         {achOrder.map(id => {
           const on = earned.has(id);
@@ -104,8 +105,9 @@ export default function GallerySheet({ open, onClose, page, owner, onOpen, onTog
       {owner && onStyle && gifts.length > stats.friends && (
         <StarterShelf open={open} current={isStarter(main) ? page.display?.starter ?? 'classic' : undefined} onStyle={onStyle} />
       )}
-      {owner && <p className="gal-tip">{t('gallery.wearHint', { n: 4 })}</p>}
-      {stats.friends === 0 && <p className="gal-tip">{t('gallery.empty')}</p>}
+      <p className="gal-tip">
+        {stats.friends === 0 ? t('gallery.empty') : owner ? t('gallery.wearHint', { n: 4 }) : t('gallery.selfNote')}
+      </p>
 
       <ul ref={gridRef} className={'gal-grid' + (owner ? ' owner' : '')}>
         {gifts.map(g => <Tile key={g.id} gift={g} worn={worn === g.id} pinned={featured.includes(g.id)} onPin={pinTile} owner={owner} watch={watch} onOpen={openTile} onToggle={toggleTile} />)}
@@ -151,7 +153,7 @@ function StarterShelf({ open, current, onStyle }: { open: boolean; current?: Sta
               <span className={styles.art} aria-hidden="true">
                 {image && (
                   // eslint-disable-next-line @next/next/no-img-element -- reuse the local, pre-sized WebP from the fitting room, including its earflaps
-                  <img src={image.url} alt="" width={image.w} height={image.h} draggable={false} loading="lazy" decoding="async" />
+                  <img src={image.url} alt="" width={image.w} height={image.h} draggable={false} decoding="async" />
                 )}
               </span>
               <span>{name}</span>
@@ -183,6 +185,8 @@ const Tile = memo(function Tile({ gift, worn, pinned, owner, watch, onOpen, onTo
         <span className="gal-art">{near && <TileArt hat={hat} />}</span>
         {(!gift.self || (hat.status === 'ready' && (!isStarter(gift) || sample))) && <span className="rar" aria-hidden="true">{sample ? t('rail.sample', { tier }) : tier}</span>}
         {worn && <span className="gal-worn" aria-hidden="true">{t('gallery.worn')}</span>}
+        {!gift.self && hat.source === 'word' && hat.word &&
+          <bdi className="gal-word" aria-hidden="true">{hat.word}</bdi>}
         <span className="gal-by" aria-hidden="true">{by}</span>
       </button>
       <span className="gal-plank" aria-hidden="true" />

@@ -1,3 +1,4 @@
+import type { FusionGuide } from '@/shared/fusion';
 import type { Analysis, HatCopy, HatSpec } from '@/shared/types';
 
 export interface Analyzer {
@@ -23,13 +24,16 @@ export type Outpainter = (canvas: Uint8Array, mask: Uint8Array, signal: AbortSig
 export type CardTheme = { word: string } | Pick<HatSpec, 'pattern' | 'topper' | 'body' | 'brim'>;
 export type CardWriter = (theme: CardTheme, signal: AbortSignal) => Promise<HatCopy>;
 
+/** A separate, validated hat cutout and the approximate brim placement. */
+export type FusionReference = { hat: Uint8Array; guide: FusionGuide };
+
 export interface AI {
   writeCard?: CardWriter;
   analyzer: Analyzer;
   makers: HatMaker[];
   moderator: Moderator;
   outpaint?: Outpainter;
-  fuse?(frame: Uint8Array, signal: AbortSignal): Promise<Uint8Array>;
+  fuse?(frame: Uint8Array, signal: AbortSignal, reference?: FusionReference): Promise<Uint8Array>;
 }
 
 /** A provider answered with an HTTP error: `status` tells a definite refusal (most 4xx) from a failure that may be billed. */

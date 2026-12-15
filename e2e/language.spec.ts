@@ -16,7 +16,7 @@ test('changing language keeps the chosen photo and draft, and survives a reload'
   const html = page.locator('html');
   await expect(html).toHaveAttribute('lang', 'zh-CN');
   const name = page.locator('.home-name input');
-  await page.locator('.avatar-tile input').setInputFiles('e2e/fixtures/avatar.png');
+  await page.locator('.avatar-tile input').setInputFiles('docs/ai/av_cat.png');
   await page.getByRole('button', { name: t('zh-CN', 'home.cropUse') }).click();
   await page.getByRole('button', { name: t('zh-CN', 'home.invite') }).click();
   await name.fill('小满 Sam');

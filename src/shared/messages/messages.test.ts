@@ -9,7 +9,7 @@ test('the site describes the avatar and tells owners how to adjust it', () => {
     expect(Object.values(copy).join(' ')).not.toMatch(/毛衣|sweater/i);
     expect(copy['home.sub']).toBe(copy['rail.hint']);
   }
-  expect(zhCN['home.sub']).toContain('点击头像调整装扮');
+  expect(zhCN['home.sub']).toContain('点头像调位置');
   expect(zhCN['page.manage']).toBe('管理头像页');
 });
 
@@ -118,9 +118,9 @@ test('gift choices explain who receives the hat and what uses a try', () => {
   expect(t('zh-CN', 'pick.odds', { odds: 'R 60% · SR 28% · SSR 10% · UR 2%' })).toBe('照片款 · R 60% · SR 28% · SSR 10% · UR 2%');
   expect(zhCN['page.cancelKnit']).toBe('取消制作');
   expect(zhCN['card.revealGo']).toBe('去给 TA 戴上');
-  expect(t('zh-CN', 'card.revealAgain', { n: 1 })).toBe('换一顶（AI 还可试 1 次）');
-  expect(zhCN['page.seeMine']).toBe('看我送的帽子');
-  expect(t('zh-CN', 'done.tellText', { tier: 'SR', url: 'https://x/p/a' })).toBe('我送了你一顶SR圣诞帽，快来试戴吧！https://x/p/a');
+  expect(t('zh-CN', 'card.revealAgain', { n: 1 })).toBe('重织一顶（AI 还可试 1 次）');
+  expect(zhCN['page.seeMine']).toBe('我送的帽');
+  expect(t('zh-CN', 'done.tellText', { tier: 'SR', url: 'https://x/p/a' })).toBe('给你织了顶 SR 帽子，看看像不像你？https://x/p/a');
 });
 
 test('hints do not promise a fixed wait time', () => {
@@ -141,15 +141,16 @@ test('the gallery\'s strings, as the product asks for them', () => {
 });
 
 test('owning a page, first-visit guidance and the operator: the agreed wording', () => {
-  expect(zhCN['owner.keep']).toContain('换设备或清除浏览器数据后');
+  expect(zhCN['owner.keep']).toContain('我的主页');
+  expect(zhCN['owner.keep']).toContain('换手机或清除数据后');
   expect(zhCN['owner.lose']).toContain('修改或删除');
   expect(zhCN['owner.retry']).toBe('网络不太好，再试一次');
   expect(zhCN['owner.copyKey']).toBe('复制管理链接');
   expect(zhCN['owner.copyKey']).not.toBe(zhCN['shareCard.copyLink']);
-  expect([zhCN['guide.f1'], zhCN['guide.f2'], zhCN['guide.f3']]).toEqual(['选现成的帽子，或用照片、文字织一顶', '向上滑动，或点「直接戴上」', '留个祝福，送出帽子']);
-  expect([zhCN['guide.o1'], zhCN['guide.o2']]).toEqual(['把两边的帽子拖到头像上试戴', '点击头像调整装扮，满意后再保存']);
-  expect(t('zh-CN', 'hint.visitor', { name: '小满' })).toBe('小满在等一顶圣诞帽');
-  expect(zhCN['home.back']).toBe('回到我的头像');
+  expect([zhCN['guide.f1'], zhCN['guide.f2'], zhCN['guide.f3']]).toEqual(['挑个最像 TA 的词，织进帽子里', '往上一甩戴到头上（也能点直接戴上）', '留句话，送给 TA']);
+  expect([zhCN['guide.o1'], zhCN['guide.o2']]).toEqual(['点选或拖动旁边的帽子换款', '点头像微调大小，也能试 AI 融合']);
+  expect(t('zh-CN', 'hint.visitor', { name: '小满' })).toBe('哪个词最像小满？');
+  expect(zhCN['home.back']).toBe('我的主页');
   expect([zhCN['admin.on'], zhCN['admin.chip'], zhCN['admin.tier'], zhCN['admin.testGift']]).toEqual(['站长模式已打开', '站长模式', '指定稀有度', '站长试送']);
 });
 
@@ -158,7 +159,7 @@ test('the first seconds and a phone held sideways (spec-2 §10)', () => {
   expect(en['loading.thread']).toBeTruthy();
   expect(zhCN['rotate.please']).toBeTruthy();
   expect(en['rotate.please']).toBeTruthy();
-  expect(en['page.share']).toBe('Share');
+  expect(en['page.share']).toBe('Share with friends');
 });
 
 test('English counts use the singular only for one and never alter user text', () => {
@@ -168,9 +169,9 @@ test('English counts use the singular only for one and never alter user text', (
     expect(t('en', 'page.daysToXmas', { days: n })).toBe(`${n} day${suffix} to Christmas`);
     expect(t('en', 'pick.triesLeft', { n })).toBe(`${n} AI ${n === 1 ? 'try' : 'tries'} left`);
     expect(t('en', 'gallery.gifts', { n })).toBe(`${n} gift${suffix}`);
-    expect(t('en', 'gallery.wearHint', { n })).toContain(`${n} hat${suffix}.`);
+    expect(t('en', 'gallery.wearHint', { n })).toContain(`${n} hat${suffix}`);
   }
-  expect(t('en', 'card.ask', { name: '1 friends', n: 1 })).toBe('Send 1 friends a Christmas hat');
+  expect(t('en', 'page.wants', { name: '1 friends', n: 1 })).toBe('1 friends wants a Christmas hat');
   expect(t('en', 'meta.pageDescription', { n: 1 })).toContain('1 friend so far');
   expect(t('en', 'label.statsOne', { score: 1 })).toBe('1 hat received · 1 pt');
 });

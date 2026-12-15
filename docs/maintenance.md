@@ -6,7 +6,7 @@
 
 ## 先在本机验证
 
-在 `santa-hat` 目录、Node 22 或以上版本中运行。以下测试使用模拟接口，无需密钥或联网。
+在项目根目录运行，需要 Node.js 22 或更高版本。以下测试使用模拟接口，无需密钥或联网。
 
 ```powershell
 npm.cmd test -- src/server/maintenance src/server/hats src/server/ai

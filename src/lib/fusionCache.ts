@@ -1,4 +1,4 @@
-import { FUSION_VERSION } from '@/shared/fusion';
+import type { FusionGuide } from '@/shared/fusion';
 
 // No raw portrait, prompt, page slug or owner key is persisted. Reuse requires
 // the same complete local composition, not just a matching starter style.
@@ -9,11 +9,12 @@ type Record = { at: number; image: Blob };
 export type LocalFinish = Record & { key: string };
 const memory = new Map<string, Record>();
 
-export async function compositionKey(frame: Blob): Promise<string | null> {
+export async function compositionKey(frame: Blob, hat: Blob, guide: FusionGuide): Promise<string | null> {
   try {
-    const bytes = await frame.arrayBuffer();
+    const { x, y, w, tilt } = guide;
+    const bytes = await new Blob([JSON.stringify([frame.size, hat.size, x, y, w, tilt]), frame, hat]).arrayBuffer();
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-    return FUSION_VERSION + '-' + Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
+    return 'natural-v2-' + Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
   } catch { return null; }
 }
 

@@ -47,10 +47,10 @@ test('a friend can repeatedly cancel the album, recover from a broken photo and 
 
   for (let i = 1; i <= 2; i++) {
     const chooser = await openAlbum(page);
-    await chooser.setFiles('e2e/fixtures/avatar.png');
+    await chooser.setFiles('docs/ai/av_cat.png');
     await expect(page.getByText('新帽子织好啦！')).toBeVisible({ timeout: 20_000 });
     expect(uploads).toHaveLength(i);
     expect(await chooser.element().evaluate(input => (input as HTMLInputElement).value)).toBe('');
-    if (i === 1) await page.getByRole('button', { name: /^换一顶/ }).tap();
+    if (i === 1) await page.getByRole('button', { name: /^重织一顶/ }).tap();
   }
 });

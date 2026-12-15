@@ -84,7 +84,7 @@ export async function localAnchor(canvas: HTMLCanvasElement): Promise<LocalAncho
     }
     const task = worker = new Worker(new URL('./locator/worker.ts', import.meta.url));
     return await new Promise<LocalAnchor | undefined>(resolve => {
-      timeout = setTimeout(() => resolve(undefined), 970);
+      timeout = setTimeout(() => resolve(undefined), 2200);
       task.onmessage = event => resolve(event.data);
       task.onerror = event => { event.preventDefault(); resolve(undefined); };
       task.postMessage(mono, [mono.buffer]);

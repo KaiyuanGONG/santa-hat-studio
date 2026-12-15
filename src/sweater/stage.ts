@@ -14,7 +14,11 @@ import { burst, drawParticles, hatColors, RAINBOW, sparkle, stepParticles, TIER_
 import { buzz, createSfx } from './sfx';
 import { createFlakes, drawSnow, stepSnow } from './snow';
 
-export interface StageHat { id: string; spec: HatSpec; image: HatImage | null; by: string; rarity: Rarity }
+export interface StageHat {
+  id: string; spec: HatSpec; image: HatImage | null; by: string; rarity: Rarity;
+  /** Finished home sample, with the hat already drawn into the portrait. */
+  print?: HTMLImageElement;
+}
 export type HintKey = 'hint.view' | 'hint.knitting' | 'hint.opening' | 'hint.aiFailed' | 'hint.fling' | 'hint.miss' | 'hint.miss2' | 'hint.tooSlow' | 'hint.landed' | 'hint.unravel' | '';
 export interface StagePage { home?: boolean; fit?: PortraitFit | null; name: string; avatar: CanvasImageSource; anchor: Anchor; palette: Palette }
 export interface StageOptions {
@@ -229,7 +233,7 @@ export function createStage(o: StageOptions): Stage {
   /* ---------- hats and their AI pictures ---------- */
   function makeLook(hat: StageHat, announce: boolean): Look {
     const L: Look = { hat, skin: { spec: hat.spec, img: null, meta: null, mix: 0 }, fineAt: null, announce, loading: null };
-    if (hat.image) loadPicture(L, hat.image);
+    if (hat.image && !hat.print) loadPicture(L, hat.image);
     return L;
   }
   function loadPicture(L: Look, image: HatImage): void {
@@ -279,7 +283,7 @@ export function createStage(o: StageOptions): Stage {
     const s = size, x = acx - s / 2, y = acy - s / 2 + bob, r = patchRadius(s), p = P.palette;
     g.save(); g.translate(acx, acy); g.scale(k, k); g.rotate(lean * 0.06); g.translate(-acx, -acy);
     drawPatchFrame(g, x, y, s, p);   // shared with the share card (patch.ts)
-    drawPortrait(g, P.avatar, null, pose, x, y, s, r);
+    drawPortrait(g, stack[0]?.look.hat.print ?? P.avatar, null, pose, x, y, s, r);
     g.restore();
   }
   function drawStack(): void {
@@ -394,7 +398,7 @@ export function createStage(o: StageOptions): Stage {
     if (patchIn > 0) {
       drawPatch(patchIn < 1 ? easeBack(patchIn) : 1);
       if (patchIn >= 1) {
-        drawStack();
+        if (!stack[0]?.look.hat.print) drawStack();
         const op = opening;
         if (flow === 'aim' && op && op.lid < 0) { giftBox(); drawOpening(op, 'closed'); }
         else if (flow === 'aim') {
@@ -489,6 +493,7 @@ export function createStage(o: StageOptions): Stage {
     leanV += (-120 * (lean - drive) - 9 * leanV) * dt; lean += leanV * dt;
     const live = phase === 'ready' && patchIn >= 1;
     for (const h of stack) {
+      if (h.look.hat.print) { h.landed = true; continue; }
       if (!h.landed && live) {
         if (h.delay > 0) h.delay -= dt;
         else {
@@ -752,8 +757,10 @@ export function createStage(o: StageOptions): Stage {
       const plan = planWear(stack.map(h => h.look.hat.id), list.map(h => h.id));
       if (!plan.gone.length && plan.order.every((j, i) => j === i)) return;           // already worn as asked
       const before = slots();
-      stack.forEach((h, i) => { if (plan.gone.includes(h.look.hat.id)) leave(h, before[i]); });
-      if (plan.gone.length && !paused) { sfx.pop(); buzz(8); }
+      if (!list[0]?.print && !stack[0]?.look.hat.print) {
+        stack.forEach((h, i) => { if (plan.gone.includes(h.look.hat.id)) leave(h, before[i]); });
+        if (plan.gone.length && !paused) { sfx.pop(); buzz(8); }
+      }
       let fresh = 0;
       const old = stack;
       stack = plan.order.map((j, i): Worn => j !== null ? old[j] : {

@@ -1,4 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { AI_TIMEOUT_MS, COST_AVATAR_HAT, COST_WORD_HAT, HAT_FINALIZE_MS, HAT_ROUTE_MS, JOB_STALE_MS } from '@/shared/limits';
+import { knitIdea } from '@/shared/hats/ideas';
+import { sampleArt } from '@/shared/hats/samples';
 import type { HatCopy, HatSpec, PublicHat } from '@/shared/types';
 import { getAI } from './ai';
 import { errorKind, isDefiniteRefusal } from './ai/types';
@@ -43,6 +47,20 @@ async function render(hat: HatRow, jobId: string, deadline: number, work: Work):
   // may still borrow the palette of the word or inspiration photo.
   const fixedYarn = /^(?:copy:)?knit:[a-z]+:(?!auto:)[a-z]+:/.test(hat.sourceHash);
   const design = { shape, body, brim, accent, pattern, topper, fixedYarn };
+  const word = hat.source === 'word' ? sourceWord(hat.sourceHash) : undefined;
+  const idea = word && !fixedYarn ? knitIdea(word) : undefined;
+  const sample = idea && idea.shape === shape && idea.id === hat.spec.id ? sampleArt(idea.id) : undefined;
+  if (sample) {
+    // The sample shown to the wearer is the finished art. Keep the existing
+    // moderation, placement, optional card text and per-device roll. No image
+    // provider is called, so settle() releases the unused image reservation.
+    const raw = await readFile(join(process.cwd(), 'public', 'knits', sample + '.webp'));
+    const made = await finishHat(raw, shape);
+    const imageKey = hatKey(made.webp);
+    await storage.put(imageKey, made.webp, 'image/webp');
+    const copy = await makeHatCopy(hat, deadline);
+    return { imageKey, image: made.image, provider: 'cache', spec: copy ? { ...hat.spec, card: copy } : hat.spec };
+  }
   let card: Promise<HatCopy | undefined> | undefined;
   let attempts = 0;
   let lastError: unknown = new Error('no maker');
@@ -57,7 +75,7 @@ async function render(hat: HatRow, jobId: string, deadline: number, work: Work):
     try {
       const raw = input
         ? await maker.fromAvatar(input.bytes, signal, design)
-        : await maker.fromWord(sourceWord(hat.sourceHash) ?? '', signal, design);
+        : await maker.fromWord(word ?? '', signal, design);
       work.billable = true;
       made = await finishHat(raw, shape);
     } catch (e) {

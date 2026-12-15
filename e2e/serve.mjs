@@ -67,7 +67,8 @@ async function healthy(port) {
   throw new Error(`port ${port} did not become healthy`);
 }
 
-// 3101 first: Playwright waits on 3100's health URL, so when it answers, both are up.
-serve(3101, { MOCK_AI_FAIL: '1' }, true);
-await healthy(3101);
-serve(3100, {});
+// Bring up the failing server first. Playwright waits for the normal health URL.
+const port = Number(process.argv[2] ?? 3100);
+serve(port + 1, { MOCK_AI_FAIL: '1' }, true);
+await healthy(port + 1);
+serve(port, {});

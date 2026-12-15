@@ -16,7 +16,7 @@ export function getAI(): AI {
     cached = {
       writeCard: openaiCardWriter(key), analyzer: openaiAnalyzer(key), makers: [openaiHatMaker(key)],
       moderator: withBlocklist(openaiModerator(key)), outpaint: openaiOutpainter(key),
-      fuse: (frame, signal) => fuseWithOpenAI(key, frame, signal),
+      fuse: (frame, signal, reference) => fuseWithOpenAI(key, frame, signal, reference),
     };
   } else {
     const m = mockAI();

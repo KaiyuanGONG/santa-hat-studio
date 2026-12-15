@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { useT } from '@/components/I18n';
+import { useLocale, useT } from '@/components/I18n';
 import { useDialogFocus } from '@/components/Sheet';
 import { localAnchor, type LocalAnchor } from '@/lib/recommend';
 import { ApiError } from '@/lib/api';
 import { canvasToJpeg, takePhoto, workingCopy, type Decoded } from '@/lib/image';
+import crop from './AvatarPicker.module.css';
 import styles from './PhotoPicker.module.css';
 
 export interface PickedAvatar { blob: Blob; url: string; pixels: Uint8ClampedArray; anchor?: LocalAnchor }
@@ -35,23 +36,38 @@ function zoomAt(v: View, s: number, fx: number, fy: number, im: Img): View {
 const centred = (im: Img): View => { const s = minScale(im); return { s, x: (1 - im.w * s) / 2, y: (1 - im.h * s) / 2 }; };
 const zoomOf = (v: View, im: Img): number => Math.log(v.s / minScale(im)) / Math.log(MAX_ZOOM);
 
+// Overlay lifts or lowers the midtones without clipping highlights or tinting white PNG backgrounds.
+// The same canvas operation works on iOS without CanvasRenderingContext2D.filter.
+function applyBrightness(g: CanvasRenderingContext2D, level: number) {
+  if (!level) return;
+  g.save();
+  g.globalCompositeOperation = 'overlay';
+  g.globalAlpha = Math.abs(level) / 100;
+  g.fillStyle = level > 0 ? '#fff' : '#000';
+  g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+  g.restore();
+}
+
 /**
  * The avatar tile in the form plus a square crop sheet. Drag to move, pinch / wheel / slider to zoom,
  * arrow keys to move and +/- to zoom. "Use this" gives a 1024×1024 JPEG (0.9), its object URL and a 40×40 RGBA read.
  */
 export default function AvatarPicker({ value, onPick, onError }: { value: PickedAvatar | null; onPick(a: PickedAvatar): void; onError(code: string): void }) {
   const t = useT();
+  const en = useLocale() === 'en';
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const sliderRef = useRef<HTMLInputElement>(null);
   const [img, setImg] = useState<Img | null>(null);
   const [view, setView] = useState<View>({ x: 0, y: 0, s: 1 });
+  const zoomLabel = img ? `${(view.s / minScale(img)).toFixed(2)}×` : '';
+  const [brightness, setBrightness] = useState(0);
   const [phase, setPhase] = useState<'reading' | 'saving' | null>(null);
   const busy = phase !== null;
   const task = useRef<symbol | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const titleId = useId(), hintId = useId(), zoomId = useId();
+  const titleId = useId(), hintId = useId(), zoomId = useId(), brightnessId = useId();
 
   useEffect(() => () => img?.close(), [img]);
   useEffect(() => () => { task.current = null; }, []);
@@ -68,9 +84,10 @@ export default function AvatarPicker({ value, onPick, onError }: { value: Picked
     g.fillStyle = '#fff'; g.fillRect(0, 0, px, px);
     g.imageSmoothingQuality = 'high';
     g.drawImage(img.src, view.x * px, view.y * px, img.w * view.s * px, img.h * view.s * px);
+    applyBrightness(g, brightness);
   });
   // Avoid exposing the browser's default 300×150 backing store for even one frame.
-  useLayoutEffect(() => { paint(); }, [img, view]);
+  useLayoutEffect(() => { paint(); }, [img, view, brightness]);
   useEffect(() => {
     const box = boxRef.current; if (!box || !img) return;
     const update = () => paint();
@@ -99,7 +116,7 @@ export default function AvatarPicker({ value, onPick, onError }: { value: Picked
       const im = await workingCopy(file, WORK);
       if (id !== task.current) { im.close(); return; }
       pointers.current.clear();
-      setImg(im); setView(centred(im));
+      setImg(im); setView(centred(im)); setBrightness(0);
     } catch (e) {
       if (id === task.current) onError(e instanceof ApiError ? e.code : 'bad_image');
     } finally {
@@ -118,6 +135,7 @@ export default function AvatarPicker({ value, onPick, onError }: { value: Picked
       const g = c.getContext('2d'); if (!g) throw new ApiError('bad_image', 0);
       g.fillStyle = '#fff'; g.fillRect(0, 0, OUT, OUT); g.imageSmoothingQuality = 'high';
       g.drawImage(img.src, -view.x / view.s, -view.y / view.s, 1 / view.s, 1 / view.s, 0, 0, OUT, OUT);
+      applyBrightness(g, brightness);
       const [blob, anchor] = await Promise.all([canvasToJpeg(c, 0.9), localAnchor(c)]);
       if (id !== task.current) return;
       p.width = p.height = PIX;
@@ -197,12 +215,18 @@ export default function AvatarPicker({ value, onPick, onError }: { value: Picked
               onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onKeyDown={onKey}>
               <canvas ref={canvasRef} width={300} height={300} />
             </div>
-            <label className="crop-zoom" htmlFor={zoomId}>
-              <span>{t('home.cropZoom')}</span>
-              <input ref={sliderRef} id={zoomId} type="range" min={0} max={1} step={0.01} value={zoomOf(view, img)}
+            <div className={'crop-zoom ' + crop.controls}>
+              <label htmlFor={zoomId}>{t('home.cropZoom')}</label>
+              <input ref={sliderRef} id={zoomId} type="range" min={0} max={1} step={0.01} value={zoomOf(view, img)} aria-valuetext={zoomLabel} disabled={busy}
                 onChange={e => { const z = Number(e.target.value); setView(v => zoomAt(v, minScale(img) * Math.pow(MAX_ZOOM, z), 0.5, 0.5, img)); }} />
-            </label>
-            <div className="crop-actions">
+              <span aria-hidden="true">{zoomLabel}</span>
+              <label htmlFor={brightnessId}>{en ? 'Brightness' : '亮度'}</label>
+              <input id={brightnessId} type="range" min={-30} max={30} value={brightness} disabled={busy}
+                onChange={e => setBrightness(e.target.valueAsNumber)} />
+              <button type="button" className={crop.reset} aria-label={en ? 'Reset brightness' : '还原亮度'}
+                disabled={busy || brightness === 0} onClick={() => setBrightness(0)}>{en ? 'Reset' : '还原'}</button>
+            </div>
+            <div className={'crop-actions ' + crop.actions}>
               <label className={'btn small plain ' + styles.picker} aria-disabled={busy} aria-busy={phase === 'reading'}>
                 {t('home.cropAnother')}
                 <input type="file" accept="image/*" aria-label={t('home.cropAnother')} disabled={busy}
