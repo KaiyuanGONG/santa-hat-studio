@@ -56,7 +56,7 @@ The numbers live in `src/shared/limits.ts`:
 | AI hats (a word or a picture) a friend may make on one page | 3 (`TRIES_PER_PAGE`) | device and page, 400-day lookback |
 | Personal AI knitting | 3 per rolling 24 hours | device across all pages |
 | Blend credits | optional, one base and one first-gift bonus on the hosted site | original browser, 400-day lookback |
-| Blend attempts before moderation | 100 per hour | network |
+| Blend attempts before editing | 100 per hour | network |
 | Attach personal hats | 30 per page per day | network and page |
 | Visible friend gifts a device may give to one page | 1 | device and page |
 | Friend gifts a page can hold | 100 (`PAGE_MAX_GIFTS`), excludes the owner's own hats | page |
@@ -86,7 +86,7 @@ Other guards:
   `x-forwarded-host`; otherwise every visitor behind one proxy shares one bucket, or a client can choose its own.
 - New page links have 10 characters (`/p/<slug>`, 31-letter alphabet); pages made with 7 characters keep working.
   The owner cannot give a hat to their own page (only the operator can).
-- New words and pictures pass moderation before generation. Two moderation failures stop the request.
+- New hat designs from words and pictures pass moderation before generation. Two moderation failures stop the request.
   A ready original for the same normalised word or re-encoded photo hash supplies the image and any saved
   card text without calling the models again. This still spends a try. An unapproved card draft falls back to
   [local bilingual text](#bilingual-hat-cards).
@@ -212,12 +212,19 @@ The current client supplies a 1024 × 1024 avatar crop (`frame`), a separate 512
 composited `frame` with the same confirmation header. No uncropped source file, name or message is sent
 to the image editor. Never log multipart bodies, image data or management tokens.
 
-The [server](../src/server/fusion.ts) validates and moderates each input, reserves the applicable amount
-against the shared budget and locks the current credit for 70 seconds. Both paths use **one** OpenAI image
-edit. A definite provider refusal releases the corresponding reservation. An ambiguous timeout or a rejected
-output can still incur a charge, so the reservation stays in place. Only a valid, moderated result consumes
-a browser credit. That happens immediately before the HTTP response, so a connection drop can lose the result.
+The [server](../src/server/fusion.ts) checks the files, strips metadata, reserves the applicable amount
+against the shared budget and locks the current credit for up to 70 seconds. Both paths use **one** OpenAI image
+edit with [default filtering](https://developers.openai.com/api/docs/guides/image-generation#content-moderation).
+Private blends make no additional calls to the moderation endpoint. Page creation and gifts keep their own checks.
+Only a valid PNG consumes a browser credit. That happens immediately before the HTTP response, so a connection drop can lose the result.
 There is no server-side album or automatic paid retry. See [local recovery and consent](studio.md#english).
+
+On failure, a zero-cost `fusion_release` event allows another confirmed edit without waiting for the lock to expire.
+The attempt still counts toward rate limits. A definite input refusal releases the budget reservation. Timeouts
+and blocks at the output or unknown stage can still incur charges, so their reservations stay in place.
+`fusion blocked` records only the provider's stage (`input`, `output` or `unknown`) and known category labels.
+An input block does not identify which reference triggered it. `fusion failed` records only an HTTP status or
+a safe error class. If `fusion release failed` appears, the lock expires on its own.
 
 One two-image test with `gpt-image-2.6-flare` at 1024 × 1024 and low quality used 2,048 image input tokens,
 about 302 text input tokens and 824 image output tokens. The estimated edit cost was **$0.0426**.

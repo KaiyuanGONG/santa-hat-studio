@@ -5,7 +5,7 @@ import { AppError } from '../errors';
 import { fusionPrompt } from './fusionPrompt';
 import { knitTemplate } from '../images';
 import { ANALYSIS_SCHEMA, ANALYSIS_SYSTEM, editPrompt, OUTPAINT_PROMPT, wordPrompt } from './prompts';
-import { errorKind, ProviderError, type Analyzer, type FusionReference, type HatMaker, type Moderator, type Outpainter } from './types';
+import { errorKind, FusionBlocked, ProviderError, type Analyzer, type FusionReference, type HatMaker, type Moderator, type Outpainter } from './types';
 
 const BASE = 'https://api.openai.com/v1';
 const IMAGE_MODEL = 'gpt-image-2.6-flare';
@@ -162,7 +162,7 @@ export function openaiModerator(key: string): Moderator {
   };
 }
 
-/** One edit. New clients send a crop and a hat, legacy clients send a composited preview. */
+/** One private edit. Leave the image API's default safety filtering enabled. */
 export async function fuseWithOpenAI(key: string, frame: Uint8Array, signal: AbortSignal, reference?: FusionReference) {
   const form = new FormData();
   form.set('model', IMAGE_MODEL);
@@ -176,5 +176,14 @@ export async function fuseWithOpenAI(key: string, frame: Uint8Array, signal: Abo
   const res = await fetch(`${BASE}/images/edits`, {
     method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal, redirect: 'error',
   });
+  if ([400, 403, 422].includes(res.status)) {
+    // Error messages can contain input text. Only read machine-readable codes.
+    const error = (await res.json().catch(() => null))?.error;
+    if (error?.code === 'moderation_blocked' || error?.code === 'content_policy_violation') {
+      const details = error.moderation_details;
+      throw new FusionBlocked(res.status, details?.moderation_stage, details?.categories);
+    }
+    throw new ProviderError('Portrait edit rejected', res.status);
+  }
   return imageBytes('portrait blend', res);
 }

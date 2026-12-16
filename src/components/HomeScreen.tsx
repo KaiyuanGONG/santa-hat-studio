@@ -111,8 +111,8 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
     setGallery(false);
     openRoom();
   }
-  function pick(value: PickedAvatar) {
-    if (!chosen) wear(recommendHat(value.pixels, value.anchor), false);
+  function pick(value: PickedAvatar, keepHat = false) {
+    if (!chosen && !keepHat) wear(recommendHat(value.pixels, value.anchor), false);
     setPrints({});
     setFit(null); setBefore(false); setPlacing(!value.anchor); setAvatar(value);
   }
@@ -257,7 +257,8 @@ export default function HomeScreen({ allowFusion = false }: { allowFusion?: bool
         onDesign={() => { setGallery(false); setKnitting(true); }}
         onWear={next => { wear(next); setGallery(false); }} onTry={tryPersonal} />}
       {knitting && <PersonalSheet avatar={avatar ?? undefined} onClose={() => setKnitting(false)} onTry={tryPersonal} />}
-      {fitting && <FittingRoom preview allowFusion={allowFusion && !!avatar} initialFit={originalPose}
+      {fitting && <FittingRoom key={page.avatarUrl} preview allowFusion={allowFusion && !!avatar} initialFit={originalPose}
+        onChangePhoto={value => pick(value, true)}
         onKeepPreview={value => { setFit(value); setPlacing(false); }}
         onInvite={value => { setFit(value); setPlacing(false); openShare(); }} avatarUrl={page.avatarUrl} anchor={page.anchor} gift={gift} fit={page.fit}
         onClose={() => setFitting(false)} onApply={async value => { setFit(value); setPlacing(false); setFitting(false); }} />}

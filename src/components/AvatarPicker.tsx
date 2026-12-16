@@ -52,7 +52,9 @@ function applyBrightness(g: CanvasRenderingContext2D, level: number) {
  * The avatar tile in the form plus a square crop sheet. Drag to move, pinch / wheel / slider to zoom,
  * arrow keys to move and +/- to zoom. "Use this" gives a 1024×1024 JPEG (0.9), its object URL and a 40×40 RGBA read.
  */
-export default function AvatarPicker({ value, onPick, onError }: { value: PickedAvatar | null; onPick(a: PickedAvatar): void; onError(code: string): void }) {
+export default function AvatarPicker({ value, onPick, onError, actionLabel }: {
+  value: PickedAvatar | null; onPick(a: PickedAvatar): void; onError(code: string): void; actionLabel?: string;
+}) {
   const t = useT();
   const en = useLocale() === 'en';
   const boxRef = useRef<HTMLDivElement>(null);
@@ -197,18 +199,19 @@ export default function AvatarPicker({ value, onPick, onError }: { value: Picked
 
   return (
     <>
-      <label className={'avatar-tile ' + styles.picker + (value ? ' has' : ' btn snow home-try')} aria-busy={!img && phase === 'reading'}>
-        <input type="file" accept="image/*" aria-label={t(value ? 'home.changeAvatar' : 'home.try')}
+      <label className={actionLabel ? 'btn small plain ' + styles.picker : 'avatar-tile ' + styles.picker + (value ? ' has' : ' btn snow home-try')} aria-busy={!img && phase === 'reading'}>
+        <input type="file" accept="image/*" aria-label={actionLabel ?? t(value ? 'home.changeAvatar' : 'home.try')}
           disabled={busy || !!img} onChange={e => void onFile(e.currentTarget)} />
         {value
           // eslint-disable-next-line @next/next/no-img-element -- a local object URL; next/image adds nothing here
           ? <><img src={value.url} alt={t('home.avatarAlt')} /><span className="avatar-tile-tag">{t('home.changeAvatar')}</span></>
-          : <span>{t('home.try')}</span>}
+          : <span>{actionLabel ?? t('home.try')}</span>}
       </label>
 
       {img && createPortal(
         <div className="crop-backdrop" onPointerDown={e => { if (phase !== 'saving' && e.target === e.currentTarget) close(); }}>
-          <div ref={dialogRef} tabIndex={-1} className="sheet open crop" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={hintId} onKeyDown={e => { if (phase !== 'saving' && e.key === 'Escape') close(); }}>
+          <div ref={dialogRef} tabIndex={-1} className="sheet open crop" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={hintId}
+            onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); if (phase !== 'saving') close(); } }}>
             <h2 id={titleId}>{t('home.cropTitle')}</h2>
             <p id={hintId}>{t('home.cropHint')}</p>
             <div ref={boxRef} className="crop-box" tabIndex={0} aria-label={t('home.cropHint')}

@@ -6,7 +6,7 @@ import { mockAI } from './ai/mock';
 import { setAIForTests } from './ai';
 import { fuseWithOpenAI } from './ai/openai';
 import { fusionPrompt } from './ai/fusionPrompt';
-import { ProviderError } from './ai/types';
+import { FusionBlocked, ProviderError } from './ai/types';
 import { getDevice } from './device';
 import { resetEnvForTests } from './env';
 import { blendPortrait, FUSION_REFS_RESERVE_USD, FUSION_RESERVE_USD } from './fusion';
@@ -104,14 +104,14 @@ describe('private portrait edit', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  test('a separate cutout is worn in mock mode, with both inputs and the output moderated for one credit', async () => {
+  test('one private edit with a separate cutout costs one credit, with no extra moderation requests', async () => {
     const { id, setCookie: cookie } = signed();
     const ai = mockAI(), edit = vi.fn(ai.fuse!), check = vi.fn(ai.moderator.check);
     setAIForTests({ ...ai, fuse: edit, moderator: { check } });
     const res = await POST(request(cookie!, pair()));
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
-    expect(check).toHaveBeenCalledTimes(3);
+    expect(check).not.toHaveBeenCalled();
     expect(edit).toHaveBeenCalledOnce();
     expect(edit.mock.calls[0][2]?.guide).toEqual(guide);
     const image = sharp(Buffer.from(await res.arrayBuffer()));
@@ -160,19 +160,13 @@ describe('private portrait edit', () => {
     expect(await getRepo().sumCost(DAY_MS)).toBe(0);
   });
 
-  test('a blocked reference, missing consent, missing page ownership or depleted budget cannot spend a credit', async () => {
+  test('missing consent, missing page ownership or depleted budget cannot spend a credit', async () => {
     const { id, setCookie: cookie } = signed();
-    const ref = { hat: cutout, guide };
     const ai = mockAI(), edit = vi.fn(ai.fuse!);
-    const check = vi.fn().mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false });
-    setAIForTests({ ...ai, fuse: edit, moderator: { check } });
+    setAIForTests({ ...ai, fuse: edit });
     expect((await POST(request(cookie!, { ...pair(), confirm: false }))).status).toBe(403);
     expect((await POST(request(cookie!, { ...pair(), scope: 'page', slug: 'who' }))).status).toBe(403);
-    expect(check).not.toHaveBeenCalled();
-    await expect(blendPortrait({ deviceId: id, ipHash: 'ip', bytes: png, reference: ref }, dummy())).rejects.toMatchObject({ code: 'blocked' });
-    expect(check).toHaveBeenCalledTimes(2);
     expect(await getRepo().sumCost(DAY_MS)).toBe(0);
-    setAIForTests({ ...ai, fuse: edit });
     // Enough budget for one legacy edit only.
     await getRepo().addEvent({ kind: 'gen', costUsd: 30 - (FUSION_RESERVE_USD + FUSION_REFS_RESERVE_USD) / 2 });
     expect((await POST(request(cookie!, pair()))).status).toBe(429);
@@ -189,12 +183,71 @@ describe('private portrait edit', () => {
     setAIForTests({ ...ai, fuse: async () => { throw new ProviderError('bad input', 400); } });
     await expect(twoImages('refused')).rejects.toThrow();
     expect(await getRepo().sumCost(DAY_MS)).toBeCloseTo(0, 6);
-    const check = vi.fn().mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false });
-    setAIForTests({ ...ai, moderator: { check } });
+    setAIForTests({ ...ai, fuse: async () => { throw new FusionBlocked(400, 'output'); } });
     await expect(twoImages('blocked')).rejects.toMatchObject({ code: 'blocked' });
-    expect(check).toHaveBeenCalledTimes(3);
     expect(await getRepo().sumCost(DAY_MS)).toBeCloseTo(FUSION_REFS_RESERVE_USD, 6);
     for (const id of ['refused', 'blocked']) expect((await fusionBalance(id)).status.remaining).toBe(1);
+  });
+
+  test.each([
+    ['moderation_blocked', 'input', 0],
+    ['moderation_blocked', 'output', FUSION_REFS_RESERVE_USD],
+    ['moderation_blocked', 'unknown', FUSION_REFS_RESERVE_USD],
+    ['content_policy_violation', 'unknown', FUSION_REFS_RESERVE_USD],
+  ] as const)('private edit refuses %s at %s without logging personal data or spending a credit', async (code, stage, cost) => {
+    const { id, setCookie: cookie } = signed();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const check = vi.fn(() => { throw new Error('unexpected extra moderation request'); });
+    const details = code === 'moderation_blocked' ? {
+      moderation_stage: stage === 'unknown' ? 'PRIVATE' : stage,
+      categories: ['violence', 'PRIVATE', 'violence', { note: 'PRIVATE' }],
+    } : undefined;
+    const send = vi.fn().mockResolvedValueOnce(Response.json({ error: {
+      code, message: 'PRIVATE', moderation_details: details,
+    } }, { status: 400 }));
+    vi.stubGlobal('fetch', send);
+    setAIForTests({ ...mockAI(), moderator: { check }, fuse: (image, signal, hat) => fuseWithOpenAI('test-only', image, signal, hat) });
+    const result = await POST(request(cookie!, pair()));
+    expect(result.status).toBe(422);
+    expect(await result.json()).toEqual({ error: 'blocked' });
+    expect(result.headers.get('cache-control')).toBe('private, no-store');
+    expect(warn.mock.calls).toEqual([['fusion blocked', { stage, categories: details ? ['violence'] : [] }]]);
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0][0]).toBe('https://api.openai.com/v1/images/edits');
+    expect(check).not.toHaveBeenCalled();
+    expect((await fusionBalance(id)).status.remaining).toBe(1);
+    expect(await getRepo().sumCost(DAY_MS)).toBeCloseTo(cost, 6);
+  });
+
+  test.each([
+    [400, 'fusion_failed', 502], [422, 'fusion_failed', 502],
+    [429, 'fusion_unavailable', 503], [503, 'fusion_unavailable', 503],
+  ] as const)('ordinary HTTP %s errors are not mistaken for safety blocks', async (status, error, expected) => {
+    const { id, setCookie: cookie } = signed();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const send = vi.fn().mockResolvedValueOnce(Response.json({ error: {
+      code: 'invalid_request', message: 'PRIVATE moderation_blocked',
+    } }, { status }));
+    vi.stubGlobal('fetch', send);
+    setAIForTests({ ...mockAI(), fuse: (image, signal, hat) => fuseWithOpenAI('test-only', image, signal, hat) });
+    const result = await POST(request(cookie!));
+    expect(result.status).toBe(expected);
+    expect(await result.json()).toEqual({ error });
+    expect(warn.mock.calls).toEqual([['fusion failed', { error: status }]]);
+    expect(send).toHaveBeenCalledOnce();
+    expect((await fusionBalance(id)).status.remaining).toBe(1);
+  });
+
+  test('a rejected edit releases its lock immediately but concurrent retries still make one edit', async () => {
+    const edit = vi.fn().mockRejectedValueOnce(new FusionBlocked(400, 'input')).mockResolvedValue(png);
+    setAIForTests({ ...mockAI(), fuse: edit });
+    await expect(blend()).rejects.toMatchObject({ code: 'blocked' });
+    expect(edit).toHaveBeenCalledOnce();
+    const attempts = await Promise.allSettled([blend(), blend(), blend()]);
+    expect(attempts.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect(edit).toHaveBeenCalledTimes(2);
+    expect(await getRepo().countEvents(completed('a'))).toBe(1);
+    expect(await getRepo().sumCost(DAY_MS)).toBeCloseTo(FUSION_RESERVE_USD, 6);
   });
 
   test('two simultaneous taps spend the same credit only once, an earned credit works immediately', async () => {
@@ -211,11 +264,9 @@ describe('private portrait edit', () => {
     expect(edit).toHaveBeenCalledTimes(2);
   });
 
-  test('blocked content and a depleted hat budget never call the image provider', async () => {
+  test('a depleted hat budget never calls the image provider', async () => {
     const edit = vi.fn(async () => png);
     const ai = { ...mockAI(), fuse: edit };
-    setAIForTests({ ...ai, moderator: { check: async () => ({ ok: false }) } });
-    await expect(blend()).rejects.toMatchObject({ code: 'blocked' });
     setAIForTests(ai);
     await getRepo().addEvent({ kind: 'gen', costUsd: 30 });
     await expect(blend()).rejects.toMatchObject({ code: 'rate_limited' });
@@ -231,11 +282,9 @@ describe('private portrait edit', () => {
     setAIForTests({ ...ai, fuse: async () => { throw new Error('offline'); } });
     await expect(blend('b')).rejects.toThrow();
     setAIForTests({ ...ai, fuse: async () => Buffer.from('bad') });
-    await expect(blend('c')).rejects.toMatchObject({ code: 'bad_image' });
-    const check = vi.fn().mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false });
-    setAIForTests({ ...ai, moderator: { check } });
+    await expect(blend('c')).rejects.toMatchObject({ code: 'fusion_failed' });
+    setAIForTests({ ...ai, fuse: async () => { throw new FusionBlocked(400); } });
     await expect(blend('d')).rejects.toMatchObject({ code: 'blocked' });
-    expect(check).toHaveBeenCalledTimes(2);
     expect(await getRepo().sumCost(DAY_MS)).toBeCloseTo(3 * FUSION_RESERVE_USD);
     for (const id of ['a','b','c','d']) expect((await fusionBalance(id)).status.remaining).toBe(1);
   });
@@ -280,5 +329,6 @@ describe('private portrait edit', () => {
     expect(fd.get('model')).toBe('gpt-image-2.6-flare');
     expect(fd.get('size')).toBe('1024x1024');
     expect(fd.get('quality')).toBe('low');
+    expect(fd.has('moderation')).toBe(false); // provider default, never relaxed
   });
 });

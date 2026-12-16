@@ -10,7 +10,7 @@ import { FUSION_MAX_BYTES, type FusionGuide, type FusionStatus } from '@/shared/
 import type { PortraitFit } from '@/shared/types';
 
 type Images = Awaited<ReturnType<typeof loadPortrait>>;
-type Prepared = { key: string | null; frame: Blob; hat: Blob; guide: FusionGuide; extended: boolean };
+type Prepared = { key: string | null; attemptKey: string; frame: Blob; hat: Blob; guide: FusionGuide; extended: boolean };
 type Result = { key: string | null; url: string; reused: boolean };
 
 export function usePortraitFusion(enabled: boolean, ownerSlug?: string) {
@@ -21,6 +21,9 @@ export function usePortraitFusion(enabled: boolean, ownerSlug?: string) {
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const lock = useRef(false), alive = useRef(false);
+  // Never persist refusals. Each room opens on one photo and one hat, so
+  // pose alone also works in WebViews without crypto.subtle.
+  const blocked = useRef(new Set<string>());
   useEffect(() => {
     alive.current = true;
     return () => { alive.current = false; };
@@ -63,15 +66,17 @@ export function usePortraitFusion(enabled: boolean, ownerSlug?: string) {
       const cached = key ? await recalled(key) : undefined;
       if (cached) await finish(cached, key, true);
       else if (alive.current) {
-        setPrepared({ key, frame, hat, guide, extended });
-        setAttempt(n => n + 1);
+        const attemptKey = key ?? JSON.stringify(pose);
+        setPrepared({ key, attemptKey, frame, hat, guide, extended });
+        if (blocked.current.has(attemptKey)) setError('blocked');
+        else setAttempt(n => n + 1);
       }
     } catch { setError('bad_image'); }
     finally { lock.current = false; setBusy(null); }
   }
 
   async function confirm() {
-    if (lock.current || !enabled || !prepared || !balance?.remaining || !balance.enabled) return;
+    if (lock.current || !enabled || !prepared || !balance?.remaining || !balance.enabled || blocked.current.has(prepared.attemptKey)) return;
     lock.current = true;
     setBusy('generating'); setError('');
     try {
@@ -80,7 +85,10 @@ export function usePortraitFusion(enabled: boolean, ownerSlug?: string) {
       await finish(image, prepared.key, false);
       setBalance({ ...balance, remaining });
     } catch (e) {
-      setError(e instanceof ApiError ? e.code : 'internal');
+      const code = e instanceof ApiError ? e.code : 'internal';
+      if (code === 'blocked') blocked.current.add(prepared.attemptKey);
+      if (code === 'network' || code === 'internal') setBalance(undefined);
+      setError(code);
       setAttempt(n => n + 1);
     } finally { lock.current = false; setBusy(null); }
   }

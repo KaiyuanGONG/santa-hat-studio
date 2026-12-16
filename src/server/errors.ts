@@ -5,6 +5,8 @@ export type ErrorCode =
   | 'forbidden'
   | 'cookies_required'
   | 'fusion_busy'
+  | 'fusion_failed'
+  | 'fusion_unavailable'
   | 'bad_input'
   | 'bad_image'
   | 'blocked'

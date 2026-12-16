@@ -27,7 +27,9 @@
 
 拿护耳帽举例。试戴时一片护耳碰巧挡住猫眼，模型如果只看贴好帽子的图，就得猜那只眼睛的样子。现在先把脸和帽子分开，模型能同时看到猫的眼睛和完整的护耳，再决定耳片该怎么垂下来。
 
-[浏览器](../src/lib/fusionFrame.ts)准备一张 1024 × 1024 的方形头像和一张 512 × 512 的透明底帽图，用四个数字记录帽檐中心、宽度和倾角。用户确认后，[服务端](../src/server/fusion.ts)校验并审核两张图，用[固定指令](../src/server/ai/fusionPrompt.ts)发起一次图像编辑，再审核成品。编辑请求不附带未裁剪的原文件、名字或留言。旧客户端仍可提交一张戴帽合成图。独立扩图功能保持关闭。
+[浏览器](../src/lib/fusionFrame.ts)准备一张 1024 × 1024 的方形头像和一张 512 × 512 的透明底帽图，用四个数字记录帽檐中心、宽度和倾角。用户确认后，[服务端](../src/server/fusion.ts)校验并清理图片，用[固定指令](../src/server/ai/fusionPrompt.ts)发起一次图像编辑。私人融合使用 OpenAI 图像编辑自带的默认安全检查。编辑请求不附带未裁剪的原文件、名字或留言。旧客户端仍可提交一张戴帽合成图。独立扩图功能保持关闭。
+
+如果安全检查未通过，融合次数不扣。可以直接保存当前试戴图，或换张照片再决定是否融合。换图不会自动提交，也不会替换公开头像。创建公开头像页和送帽子仍有各自的审核。
 
 ### 早期的 50 张试片
 
@@ -57,7 +59,9 @@
 
 **Save or blend.** Save the local try-on to keep the exact placement. For a closer match to the portrait's style, choose Full photo, adjust the hat roughly and select AI blend. Only confirmation sends the 1024 × 1024 crop, a separate 512 × 512 transparent hat PNG and a rough brim position, width and angle to OpenAI through the server. The editor receives no uncropped source file, name or messages. The app returns the result to your browser without adding it to a public page or site storage.
 
-**Why two pictures?** An earflap might cover a cat's eye in the preview. Seeing the unobstructed face and the entire hat lets the model redraw the flap around the eye. It can shift or reshape the hat, crop the tip or extend the background a little. Faces, fur, patterns and scenery can change too. Both inputs and the finished image pass moderation. There is one image edit per new blend. Older clients can still submit a single composed image.
+**Why two pictures?** An earflap might cover a cat's eye in the preview. Seeing the unobstructed face and the entire hat lets the model redraw the flap around the eye. It can shift or reshape the hat, crop the tip or extend the background a little. Faces, fur, patterns and scenery can change too. Each new private blend uses one image edit with OpenAI's default safety checks. Older clients can still submit a single composed image.
+
+If a safety check blocks the edit, you keep your credit. Save your try-on or choose another photo. Switching photos doesn't submit an edit or change your public avatar. Public pages and gifts still have separate checks.
 
 The hosted site gives one blend per signed browser. The first delivered gift from a friend unlocks one more across all that browser’s pages. A share click, a visit or a personal knit earns nothing. Credits stay with the browser that created the page. A signed cookie identifies a browser. It cannot verify a person’s identity. Network and budget limits also apply.
 

@@ -47,8 +47,26 @@ export class ProviderError extends Error {
   }
 }
 
-/** The provider certainly did not do (or bill) the work: an HTTP 4xx other than 408 (timeout) and 429 (rate limit). */
+// Keep only known public labels. A provider response can echo private data
+// even in a field intended for diagnostics.
+const PUBLIC_LABELS = [
+  'harassment', 'hate', 'illicit', 'self-harm', 'sexual', 'violence',
+] as const;
+
+export class FusionBlocked extends ProviderError {
+  readonly stage: 'input' | 'output' | 'unknown';
+  readonly categories: string[];
+
+  constructor(status: number, stage?: unknown, categories?: unknown) {
+    super('Portrait blend blocked', status);
+    this.stage = stage === 'input' || stage === 'output' ? stage : 'unknown';
+    this.categories = Array.isArray(categories) ? PUBLIC_LABELS.filter(label => categories.includes(label)) : [];
+  }
+}
+
+/** A rejected output or an unspecified moderation stage may still have used an edit. */
 export function isDefiniteRefusal(e: unknown): boolean {
+  if (e instanceof FusionBlocked && e.stage !== 'input') return false;
   return e instanceof ProviderError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429;
 }
 

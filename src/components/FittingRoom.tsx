@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import Link from 'next/link';
 import { useLocale, useT } from '@/components/I18n';
 import Sheet from '@/components/Sheet';
+import AvatarPicker, { type PickedAvatar } from './AvatarPicker';
 import BlendExamples from './BlendExamples';
 import LocalFinishes from './LocalFinishes';
 import { drawPortrait, EXPORT_SIZE, loadPortrait, type ExportHat } from '@/lib/exportImage';
@@ -25,6 +27,7 @@ export interface FittingRoomProps {
   initialFit?: PortraitFit;
   /** Only the private home preview keeps a just-exported position on close. */
   onKeepPreview?(fit: PortraitFit): void;
+  onChangePhoto?(photo: PickedAvatar): void;
   onInvite?(fit: PortraitFit): void;
   ownerSlug?: string;
   publish?: boolean;
@@ -37,6 +40,12 @@ const labels = {
     outcome: '直接保存试戴图，或让 AI 顺着头型和画风重画帽子。',
     ai: 'AI 融合', check: '重查次数', left: (n: number) => '剩 ' + n + ' 次',
     heading: '让 AI 帮你戴得更自然？', confirm: '确认融合 · 用 1 次', decline: '先不融合', preparing: '检查本机记录…',
+    blockedTitle: '这次没能融合', changePhoto: '换张照片', changeAtHome: '回首页换照片',
+    blocked: '图片未通过安全检查，也可能是误判。这次没扣次数，仍可直接保存试戴图。',
+    checkFailed: '安全检查暂时不可用，请稍后再试。',
+    unavailable: 'AI 融合服务暂时不可用。这次没扣次数，请稍后再试。',
+    blendFailed: 'AI 没能生成头像。这次没扣次数，请稍后再试。',
+    disconnected: '连接中断，暂时无法确认融合结果。请先查看剩余次数。',
     mixing: '正在按你的画风重绘…', effect: '大致戴好就行，AI 会按头型微调',
     frame: '切到「原图满版」可用 AI 融合，针织相框支持直接存图。',
     position: '拖到额头，双指缩放或旋转',
@@ -58,6 +67,12 @@ const labels = {
     outcome: 'Save as is, or let AI redraw the hat to fit your portrait.',
     ai: 'AI blend', check: 'Retry balance', left: (n: number) => n + ' left',
     heading: 'Let AI refine the fit?', confirm: 'Blend · Use 1 credit', decline: 'Back to edit', preparing: 'Checking saved blends…',
+    blockedTitle: "Couldn't blend this image", changePhoto: 'Change photo', changeAtHome: 'Try a new photo on Home',
+    blocked: "This image didn't pass the safety check. It may be a mistake. No credit used. You can still save your try-on.",
+    checkFailed: 'Safety check unavailable. Please try again later.',
+    unavailable: 'AI blend is temporarily unavailable. No credit used. Try again later.',
+    blendFailed: "AI couldn't finish the blend. No credit used. Try again later.",
+    disconnected: 'Connection lost. Check your remaining credits before trying again.',
     mixing: 'Matching your style…', effect: 'Set a rough fit. AI adjusts the rest.',
     frame: 'Switch to Full photo for AI blend, or save this knit frame directly.',
     position: 'Drag to move, or pinch & twist to fine-tune.',
@@ -150,7 +165,7 @@ function BrimGuide({ stroke, valid }: { stroke: Stroke; valid: boolean }) {
   );
 }
 
-export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onApply, preview, onExpand, initialFit, ownerSlug, allowFusion, onInvite, onKeepPreview, publish }: FittingRoomProps) {
+export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onApply, preview, onExpand, initialFit, ownerSlug, allowFusion, onInvite, onKeepPreview, onChangePhoto, publish }: FittingRoomProps) {
   const t = useT(), copy = labels[useLocale()];
   const [pose, setPose] = useState(() => fit ? normalizeFit(fit) : defaultFit(anchor));
   const initialPose = useRef(pose);
@@ -166,6 +181,7 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
   const fusion = usePortraitFusion(!!allowFusion, ownerSlug);
   const showing = !!saved || !!fusion.result;
   const confirming = !!fusion.prepared;
+  const blocked = confirming && fusion.error === 'blocked';
   const locked = !!pending || !!fusion.busy;
   const canBlend = fusion.enabled && !expanded && pose.mode === 'photo';
   const displayTier = !isStarter(gift) || sampleTier(gift);
@@ -267,8 +283,9 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
     if (!main.current || !images || drawing) return;
     try {
       // Synchronous so the browser still recognises this as a user-initiated download.
-      const src = main.current.toDataURL('image/png');
+      const src = blocked ? unblended : main.current.toDataURL('image/png');
       if (!src.startsWith('data:image/png')) throw new Error('png');
+      if (blocked) fusion.edit();
       setError('');
       setSaved(src);
       downloadPng(src);
@@ -296,8 +313,13 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
       onClick={apply}>{pending === 'apply' ? copy.saving : publish ? copy.publish : preview ? (showing ? copy.again : copy.preview) : copy.apply}</button>
   );
   const status = fusion.balance;
-  const blendError = fusion.error && (t(('error.' + fusion.error) as MessageKey) ?? t('error.internal'));
-  const sheetTitle = history ? copy.album : confirming ? (status?.remaining === 0 ? copy.review : copy.heading) : showing ? (postcardView ? copy.cardTitle : copy.doneTitle) : copy.title;
+  const blendError = fusion.error === 'moderation_unavailable' ? copy.checkFailed
+    : fusion.error === 'fusion_unavailable' ? copy.unavailable
+    : fusion.error === 'fusion_failed' ? copy.blendFailed
+    : fusion.error === 'network' ? copy.disconnected
+    : fusion.error && (t(('error.' + fusion.error) as MessageKey) ?? t('error.internal'));
+  const sheetTitle = history ? copy.album : blocked ? copy.blockedTitle : confirming ? (status?.remaining === 0 ? copy.review : copy.heading) : showing ? (postcardView ? copy.cardTitle : copy.doneTitle) : copy.title;
+  const editBlend = () => { fusion.edit(); setExamples(false); setError(''); };
   return (
     <Sheet open title={sheetTitle} closeLabel={copy.close} className={styles.room} onClose={exit} onBackdrop={exit}>
       {history && <LocalFinishes back={() => setHistory(false)} />}
@@ -396,7 +418,18 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
         {confirming ? <section className={styles.consent}>
           {fusion.busy === 'generating' ? <div role="status" className={styles.processing}>
             <strong>{copy.mixing}</strong><p>{copy.wait}</p>
-          </div> : <>
+          </div> : blocked ? <>
+            <p role="alert" className={styles.blocked}>{copy.blocked}</p>
+            {error && <p className={styles.error} role="alert">{error}</p>}
+            <div className={styles.actions}>
+              {onChangePhoto
+                ? <AvatarPicker value={null} actionLabel={copy.changePhoto} onPick={onChangePhoto}
+                    onError={code => setError(t(('error.' + code) as MessageKey) ?? t('error.bad_image'))} />
+                : <Link className="btn small plain" href="/" prefetch={false}>{copy.changeAtHome}</Link>}
+              <button type="button" className="btn small" onClick={download} disabled={!images || locked}>{copy.download}</button>
+            </div>
+            <button type="button" className={styles.link} onClick={editBlend}>{copy.edit}</button>
+          </> : <>
             {status?.remaining !== 0 && <strong>{copy.effect} <span className={styles.balance}>· {status ? copy.left(status.remaining) : '…'}</span></strong>}
             {status?.remaining === 0 ? <p>{copy.empty} <InviteHint balance={status} /></p> : <>
               <p>{copy.consent}</p>
@@ -408,7 +441,7 @@ export default function FittingRoom({ avatarUrl, anchor, gift, fit, onClose, onA
             {status?.remaining === 0 && <button className={styles.link} type="button" onClick={() => setHistory(true)}>{copy.album} ›</button>}
             {blendError && <p role="alert" className={styles.error}>{blendError}</p>}
             <div className={styles.actions}>
-              <button type="button" className="btn small plain" onClick={() => { fusion.edit(); setExamples(false); }}>{copy.decline}</button>
+              <button type="button" className="btn small plain" onClick={editBlend}>{copy.decline}</button>
               {!status ? <button type="button" className="btn small" onClick={fusion.retryBalance}>{copy.check}</button>
                 : status.remaining === 0 && invite ? <button type="button" className="btn small" onClick={invite}>{t('home.invite')}</button>
                 : status.remaining > 0 && <button type="button" className="btn small" disabled={locked} onClick={fusion.confirm}>{copy.confirm}</button>}

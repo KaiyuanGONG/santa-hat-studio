@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { AI_TIMEOUT_MS, HAT_ROUTE_MS } from '@/shared/limits';
 import { FUSION_HAT_SIZE, FUSION_MAX_BYTES } from '@/shared/fusion';
 import { getAI } from './ai';
-import { isDefiniteRefusal, type FusionReference } from './ai/types';
+import { errorKind, FusionBlocked, isDefiniteRefusal, ProviderError, type FusionReference } from './ai/types';
 import { env } from './env';
 import { AppError } from './errors';
 import { completed, fusionBalance } from './fusionPolicy';
@@ -39,8 +39,19 @@ async function cleanFrame(bytes: Uint8Array, kind: 'frame' | 'hat' | 'output') {
   } catch { throw new AppError('bad_image', 422); }
 }
 
-/** Consume a user credit only for a valid, moderated result. No storage write
- * or repeat image call. Attempts still count against shared anti-abuse limits. */
+function editFailure(e: unknown): AppError {
+  if (e instanceof FusionBlocked) {
+    console.warn('fusion blocked', { stage: e.stage, categories: e.categories });
+    return new AppError('blocked', 422);
+  }
+  const unavailable = (e instanceof ProviderError && (e.status >= 500 || [401, 403, 408, 429].includes(e.status)))
+    || e instanceof TypeError || (e instanceof Error && ['AbortError', 'TimeoutError'].includes(e.name));
+  console.warn('fusion failed', { error: errorKind(e) });
+  return unavailable ? new AppError('fusion_unavailable', 503) : new AppError('fusion_failed', 502);
+}
+
+/** The editor filters private inputs and outputs. No extra moderation requests,
+ * storage writes, automatic retries or publishing. A valid PNG costs one credit. */
 export async function blendPortrait(input: {
   deviceId: string; ipHash: string; bytes: Uint8Array; reference?: FusionReference;
 }, signal: AbortSignal) {
@@ -54,21 +65,19 @@ export async function blendPortrait(input: {
   if (input.bytes.length + (input.reference?.hat.length ?? 0) > FUSION_MAX_BYTES) throw new AppError('bad_image', 413);
   const frame = await cleanFrame(input.bytes, 'frame');
   const reference = input.reference && { guide: input.reference.guide, hat: await cleanFrame(input.reference.hat, 'hat') };
-  const moderate = async (pic: Uint8Array) => {
-    signal.throwIfAborted();
-    const png = await sharp(pic, SAFE).resize(512, 512).png().toBuffer();
-    if (!(await ai.moderator.check({ png }, signal)).ok) throw new AppError('blocked', 422);
-  };
-  await Promise.all([moderate(frame), reference && moderate(reference.hat)]);
   signal.throwIfAborted();
   const repo = getRepo();
-  // One short lock per credit. A stale balance fails the first check. A parallel
-  // request for this credit fails the second. A new credit can be used immediately.
-  const pageId = 'fusion:' + used;
+  // Keep the 70 s crash lock, but release a failed edit so a different photo
+  // can be tried immediately. Admission rejects stale attempts atomically.
+  const release = { ...completed(deviceId), kind: 'fusion_release', pageId: 'fusion:' + used };
+  const attempt = await repo.countEvents(release);
+  const current = { ...release, name: 'busy', max: attempt + 1 };
+  const pageId = attempt ? release.pageId + ':' + attempt : release.pageId;
   const costUsd = reference ? FUSION_REFS_RESERVE_USD : FUSION_RESERVE_USD;
   const refusal = await repo.admit({
     checks: [
       { name: 'spent', ...completed(deviceId), max: used + 1 },
+      current,
       { name: 'busy', kind: 'gen', pageId, deviceId, sinceMs: HAT_ROUTE_MS + 10_000, max: 1 },
       ...generationChecks(deviceId, ipHash),
     ],
@@ -77,19 +86,22 @@ export async function blendPortrait(input: {
   });
   if (refusal === 'spent' || refusal === 'busy') throw new AppError('fusion_busy', 409);
   if (refusal) throw rateLimited('fusion_' + refusal, ipHash);
-  let raw: Uint8Array;
+  let png: Uint8Array;
   try {
     signal.throwIfAborted();
-    raw = await ai.fuse(frame, AbortSignal.any([signal, AbortSignal.timeout(AI_TIMEOUT_MS)]), reference);
+    const raw = await ai.fuse(frame, AbortSignal.any([signal, AbortSignal.timeout(AI_TIMEOUT_MS)]), reference);
+    png = await cleanFrame(raw, 'output');
+    signal.throwIfAborted();
   } catch (e) {
     if (isDefiniteRefusal(e)) await refundGeneration({ device: deviceId, ipHash, pageId, costUsd });
-    throw e;
+    await repo.admit({
+      checks: [current],
+      event: { kind: release.kind, deviceId, pageId: release.pageId },
+    }).catch(() => console.warn('fusion release failed'));
+    throw editFailure(e);
   }
-  const png = await cleanFrame(raw, 'output');
-  await moderate(png);
-  signal.throwIfAborted();
   const spent = await repo.admit({
-    checks: [{ name: 'spent', ...completed(deviceId), max: used + 1 }],
+    checks: [{ name: 'spent', ...completed(deviceId), max: used + 1 }, current],
     event: { kind: 'fusion_done', deviceId, ipHash, pageId },
   });
   if (spent) throw new AppError('fusion_busy', 409);

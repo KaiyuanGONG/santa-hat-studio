@@ -198,9 +198,10 @@
   background: var(--cream);
   justify-content: center;
 }
-.actions button { flex: 1 1 0; min-height: 46px; }
-.body .actions button { padding-inline: 8px; min-width: 0; overflow-wrap: anywhere; }
-.body .actions button:lang(en) { font-size: clamp(14px, 4vw, 17px); text-wrap: balance; }
+.actions > :is(button, a, label) { flex: 1 1 0; min-height: 46px; }
+.actions > :is(a, label) { display: grid; place-items: center; text-decoration: none; }
+.body .actions > :is(button, a, label) { padding-inline: 8px; min-width: 0; overflow-wrap: anywhere; }
+.body .actions > :is(button, a, label):lang(en) { font-size: clamp(14px, 4vw, 17px); text-wrap: balance; }
 .error, .notice { margin: 8px 0 4px; font-size: 13px; }
 .error { color: #962138; }
 @media (max-width: 359px) {
@@ -209,7 +210,7 @@
   .lineButton:lang(en) svg { display: none; }
   .tabs button { font-size: 12px; padding-inline: 8px; }
   .link { font-size: 12px; }
-  .body .actions button { font-size: 15px; }
+  .body .actions > :is(button, a, label) { font-size: 15px; }
 }
 @media (max-height: 700px) {
   .body { --canvas: min(100%, 38dvh); }
@@ -253,6 +254,12 @@
 .consent strong { font-size: 15px; }
 .balance { white-space: nowrap; }
 .consent p { margin: 8px 0; text-align: left; }
+.consent .blocked {
+  margin: 14px 0 6px; padding: 10px 12px; text-align: center;
+  background: #faedce; border-radius: 12px; color: #54301c; opacity: 1;
+  font-size: 14px; line-height: 1.5; text-wrap: pretty;
+}
+.consent .blocked ~ .actions { position: static; }
 .processing p { text-align: center; }
 .processing { min-height: 130px; padding-top: 10px; }
 .processing::before {
