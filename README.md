@@ -42,4 +42,6 @@ npm run dev
 
 前端用 Next.js、React、TypeScript 和 Canvas 2D。正式站部署在 Vercel，数据和图片存放在 Supabase，生成和审核用 OpenAI。
 
-[拖帽演示](docs/media/opening.gif) · [部署](docs/deploy-notes.md) · [预算与管理](docs/operations.md) · [维护](docs/maintenance.md) · [素材说明](docs/assets.md) · [MIT](LICENSE)
+[拖帽演示](docs/media/opening.gif) · [部署](docs/deploy-notes.md) · [预算与管理](docs/operations.md) · [维护](docs/maintenance.md) · [素材说明](docs/assets.md) · [MITNC-1.0](LICENSE)
+
+此前按 MIT 发布的版本仍适用原条款。
